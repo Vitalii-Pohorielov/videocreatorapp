@@ -650,8 +650,9 @@ export function EditorWorkspace({
     if (!selectedScene || totalDuration <= 0) return;
     setIsPlaying((prev) => {
       if (prev) return false;
-      currentTimeRef.current = selectedSceneStartTime;
-      setCurrentTime(selectedSceneStartTime);
+      const resumeTime = currentTimeRef.current >= totalDuration ? selectedSceneStartTime : currentTimeRef.current;
+      currentTimeRef.current = resumeTime;
+      setCurrentTime(resumeTime);
       return true;
     });
   }, [selectedScene, selectedSceneStartTime, totalDuration]);
@@ -707,6 +708,29 @@ export function EditorWorkspace({
       setCurrentTime(elapsed);
     },
     [exportSettings.transitionSeconds, hasAnnouncementTransitions, sceneTrack.scenes, selectScene],
+  );
+
+  const handlePreviewSeek = useCallback(
+    (time: number) => {
+      const nextTime = Math.min(totalDuration, Math.max(0, time));
+      let elapsed = 0;
+      let targetScene = sceneTrack.scenes[sceneTrack.scenes.length - 1] ?? null;
+
+      for (const [index, timelineScene] of sceneTrack.scenes.entries()) {
+        const hasTransition = hasAnnouncementTransitions && index < sceneTrack.scenes.length - 1;
+        const segmentEnd = elapsed + timelineScene.durationSeconds + (hasTransition ? exportSettings.transitionSeconds : 0);
+        if (nextTime <= segmentEnd || index === sceneTrack.scenes.length - 1) {
+          targetScene = timelineScene;
+          break;
+        }
+        elapsed = segmentEnd;
+      }
+
+      if (targetScene) selectScene(targetScene.id);
+      currentTimeRef.current = nextTime;
+      setCurrentTime(nextTime);
+    },
+    [exportSettings.transitionSeconds, hasAnnouncementTransitions, sceneTrack.scenes, selectScene, totalDuration],
   );
 
   const handleTimelineDelete = useCallback(
@@ -845,6 +869,7 @@ export function EditorWorkspace({
               canRedo={canRedo}
               onExport={handleExport}
               onTogglePlayback={togglePlayback}
+              onSeekTime={handlePreviewSeek}
               onUpdateScene={handlePreviewSceneUpdate}
               onImageUploadStart={startImageUpload}
               onImageUploadEnd={finishImageUpload}

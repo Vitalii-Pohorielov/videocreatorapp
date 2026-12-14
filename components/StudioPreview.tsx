@@ -57,6 +57,7 @@ type StudioPreviewProps = {
   canRedo: boolean;
   onExport: () => void;
   onTogglePlayback: () => void;
+  onSeekTime: (time: number) => void;
   onUpdateScene: (id: string, updates: Partial<Omit<Scene, "id" | "type">>) => void;
   onImageUploadStart: (label: string) => void;
   onImageUploadEnd: () => void;
@@ -122,6 +123,7 @@ export function StudioPreview({
   canRedo,
   onExport,
   onTogglePlayback,
+  onSeekTime,
   onUpdateScene,
   onImageUploadStart,
   onImageUploadEnd,
@@ -133,6 +135,7 @@ export function StudioPreview({
   const hasScene = Boolean(scene);
   const isTransitioning = Boolean(scene && transitionScene && transitionProgress > 0);
   const shouldRenderPreviewAtFullScale = scene?.type === "announcement-hero" || scene?.type === "split-slogan";
+  const playbackProgress = totalDuration > 0 ? Math.min(1, Math.max(0, currentTime / totalDuration)) : 0;
 
   void projectId;
   void cloudStatus;
@@ -494,12 +497,57 @@ export function StudioPreview({
           </div>
 
           <div className="mt-2 flex shrink-0 items-center gap-2 px-2 pb-2 sm:gap-3 sm:px-0 sm:pb-0">
-            <button type="button" onClick={onTogglePlayback} disabled={!hasScene} className="rounded-full border border-slate-700 bg-slate-800 px-3 py-2 text-sm font-medium text-white transition hover:bg-slate-700 disabled:opacity-50 sm:px-4">
-              {isPlaying ? "Pause" : "Play"}
+            <button
+              type="button"
+              onClick={onTogglePlayback}
+              disabled={!hasScene}
+              aria-label={isPlaying ? "Pause" : "Play"}
+              title={isPlaying ? "Pause" : "Play"}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-800 p-0 text-white transition hover:bg-slate-700 disabled:opacity-50"
+            >
+              {isPlaying ? (
+                <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 fill-current">
+                  <path d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z" />
+                </svg>
+              ) : (
+                <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 fill-current">
+                  <path d="M5.5 3.8a1 1 0 0 1 1.52-.85l9.15 5.7a1.6 1.6 0 0 1 0 2.7l-9.15 5.7a1 1 0 0 1-1.52-.85z" />
+                </svg>
+              )}
             </button>
             <div className="flex-1">
-              <div className="h-2 overflow-hidden rounded-full bg-slate-700">
-                <div className="h-full rounded-full bg-sky-400 transition-all" style={{ width: `${totalDuration > 0 ? (currentTime / totalDuration) * 100 : 0}%` }} />
+              <div
+                role="slider"
+                aria-label="Playback position"
+                aria-valuemin={0}
+                aria-valuemax={totalDuration}
+                aria-valuenow={currentTime}
+                aria-valuetext={`${formatPlaybackTime(currentTime)} of ${formatPlaybackTime(totalDuration)}`}
+                tabIndex={hasScene ? 0 : -1}
+                onClick={(event) => {
+                  const bounds = event.currentTarget.getBoundingClientRect();
+                  if (bounds.width <= 0) return;
+                  const progress = Math.min(1, Math.max(0, (event.clientX - bounds.left) / bounds.width));
+                  onSeekTime(progress * totalDuration);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                    event.preventDefault();
+                    onSeekTime(currentTime + (event.key === "ArrowLeft" ? -1 : 1));
+                  } else if (event.key === "Home") {
+                    event.preventDefault();
+                    onSeekTime(0);
+                  } else if (event.key === "End") {
+                    event.preventDefault();
+                    onSeekTime(totalDuration);
+                  }
+                }}
+                className="h-2 cursor-pointer overflow-hidden rounded-full bg-slate-700 outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+              >
+                <div
+                  className="h-full origin-left rounded-full bg-sky-400"
+                  style={{ transform: `scaleX(${playbackProgress})` }}
+                />
               </div>
             </div>
             <div className="shrink-0 text-xs text-slate-300 sm:text-sm">
