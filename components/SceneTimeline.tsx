@@ -186,27 +186,29 @@ export const SceneTimeline = memo(function SceneTimeline({ track, selectedSceneI
     <section className="shrink-0 border-t border-white/10 bg-slate-950/90 px-3 py-2 shadow-[0_-12px_32px_rgba(2,6,23,0.35)] sm:px-4 sm:py-1">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
         <SortableContext items={sceneIds} strategy={horizontalListSortingStrategy}>
-          <div className="flex touch-pan-x gap-2.5 overflow-x-auto pb-1 [scrollbar-width:thin]">
-            {scenes.map((scene, index) => (
-              <SortableSceneCard
-                key={scene.id}
-                scene={scene}
-                index={index}
-                active={scene.id === selectedSceneId}
-                onSelect={onSelect}
-                onDelete={onDelete}
-                onDuplicate={onDuplicate}
-              />
-            ))}
+          <div className="touch-pan-x overflow-x-auto pb-1 [scrollbar-width:thin]">
+            <div className="mx-auto flex w-max min-w-full justify-center gap-2.5">
+              {scenes.map((scene, index) => (
+                <SortableSceneCard
+                  key={scene.id}
+                  scene={scene}
+                  index={index}
+                  active={scene.id === selectedSceneId}
+                  onSelect={onSelect}
+                  onDelete={onDelete}
+                  onDuplicate={onDuplicate}
+                />
+              ))}
 
-            <button
-              ref={addButtonRef}
-              type="button"
-              onClick={onAddScene}
-              className="flex h-[84px] w-[150px] flex-none items-center justify-center rounded-[18px] border border-dashed border-white/15 bg-white/[0.03] text-3xl text-slate-500 transition-colors duration-150 hover:border-sky-400/40 hover:bg-white/[0.07] hover:text-sky-300"
-            >
-              +
-            </button>
+              <button
+                ref={addButtonRef}
+                type="button"
+                onClick={onAddScene}
+                className="flex h-[84px] w-[150px] flex-none items-center justify-center rounded-[18px] border border-dashed border-white/15 bg-white/[0.03] text-3xl text-slate-500 transition-colors duration-150 hover:border-sky-400/40 hover:bg-white/[0.07] hover:text-sky-300"
+              >
+                +
+              </button>
+            </div>
           </div>
         </SortableContext>
 

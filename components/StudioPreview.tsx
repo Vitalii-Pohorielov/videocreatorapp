@@ -35,8 +35,6 @@ type StudioPreviewProps = {
   totalDuration: number;
   isExporting: boolean;
   exportProgress: number;
-  downloadUrl: string | null;
-  downloadFileName: string;
   sourceUrl: string;
   expressCreatePrompt: string;
   isGeneratingFromUrl: boolean;
@@ -101,8 +99,6 @@ export function StudioPreview({
   totalDuration,
   isExporting,
   exportProgress,
-  downloadUrl,
-  downloadFileName,
   sourceUrl,
   expressCreatePrompt,
   isGeneratingFromUrl,
@@ -192,7 +188,7 @@ export function StudioPreview({
               type="button"
               onClick={onSaveProject}
               disabled={isCloudBusy}
-              className="shrink-0 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm font-medium text-white transition hover:bg-white/[0.08] disabled:opacity-60"
+              className="inline-flex h-10 w-[86px] shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] px-2 text-center text-sm font-medium text-white transition hover:bg-white/[0.08] disabled:opacity-60"
             >
               {isCloudBusy ? "Saving..." : "Save"}
             </button>
@@ -259,32 +255,7 @@ export function StudioPreview({
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-start xl:flex-[0_1_auto] xl:flex-nowrap xl:justify-end">
-            <span className="col-span-2 self-center text-xs font-medium text-slate-400 sm:col-span-1">This device</span>
-            {downloadUrl ? (
-              <a
-                href={downloadUrl}
-                download={downloadFileName}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/30 bg-white px-3 py-2 text-sm font-medium text-slate-950 transition hover:bg-slate-100 sm:w-[116px]"
-              >
-                <span aria-hidden="true" className="text-base leading-none">
-                  ↓
-                </span>
-                <span>Download</span>
-              </a>
-            ) : (
-              <button
-                type="button"
-                disabled
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm font-medium text-slate-500 sm:w-[116px]"
-              >
-                <span aria-hidden="true" className="text-base leading-none">
-                  ↓
-                </span>
-                <span>Download</span>
-              </button>
-            )}
-
+          <div className="flex justify-end xl:flex-[0_1_auto]">
             <button
               type="button"
               onClick={onExport}

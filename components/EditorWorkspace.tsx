@@ -847,8 +847,6 @@ export function EditorWorkspace({
               totalDuration={totalDuration}
               isExporting={isExporting}
               exportProgress={exportProgress}
-              downloadUrl={downloadUrl}
-              downloadFileName={downloadFileName}
               sourceUrl={sourceUrl}
               expressCreatePrompt={expressCreatePrompt}
               isGeneratingFromUrl={isGeneratingFromUrl}
