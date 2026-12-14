@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { fileToStoredUrl } from "@/lib/imageUpload";
-import { exportSlidesToVideo } from "@/lib/ffmpeg";
+import { cancelVideoExport, exportSlidesToVideo, VideoExportCancelledError, type VideoExportStage } from "@/lib/ffmpeg";
 import { getPremiumAuthorizationHeader } from "@/lib/premiumAccess";
+import { VideoRenderOverlay } from "@/components/VideoRenderOverlay";
 import type { ExportSettings, Scene, SceneTrack } from "@/lib/sceneDefinitions";
 import { splitSloganIntoThreeLines } from "@/lib/sloganLines";
 
@@ -13,7 +14,7 @@ import { splitSloganIntoThreeLines } from "@/lib/sloganLines";
 // (fs, @remotion/renderer) that cannot be bundled into a client component.
 const MAX_EXPRESS_BATCH_URLS = 15;
 
-type BatchStatus = "idle" | "queued" | "scraping" | "rendering" | "zipping" | "done" | "error";
+type BatchStatus = "idle" | "queued" | "scraping" | "rendering" | "zipping" | "done" | "error" | "cancelled";
 type ProjectStatus = "queued" | "scraping" | "ready" | "error";
 
 type BatchProgress = {
@@ -266,6 +267,7 @@ async function readRenderError(response: Response) {
 async function prepareBrowserRenderPayload(
   payload: { projectName: string; exportSettings: ExportSettings; scenes: Scene[] },
   refererUrl: string,
+  signal?: AbortSignal,
 ) {
   const remoteLogoUrls = Array.from(
     new Set(
@@ -283,6 +285,7 @@ async function prepareBrowserRenderPayload(
       method: "POST",
       headers: { "content-type": "application/json", ...(await getPremiumAuthorizationHeader()) },
       body: JSON.stringify({ url, referer: refererUrl }),
+      signal,
     });
     if (!response.ok) throw new Error(await readRenderError(response));
 
@@ -360,6 +363,10 @@ export function ExpressVideoGenerationWorkspace() {
   const [downloadHref, setDownloadHref] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("express-video-generation.zip");
   const [currentVideoProgress, setCurrentVideoProgress] = useState(0);
+  const [renderStage, setRenderStage] = useState<VideoExportStage | "error">("preparing");
+  const [isRenderOverlayOpen, setIsRenderOverlayOpen] = useState(false);
+  const [renderOverlayError, setRenderOverlayError] = useState<string | null>(null);
+  const [isCancellingRender, setIsCancellingRender] = useState(false);
   const [progress, setProgress] = useState<BatchProgress>({
     phase: "idle",
     current: 0,
@@ -372,6 +379,7 @@ export function ExpressVideoGenerationWorkspace() {
   const [projectDrafts, setProjectDrafts] = useState<Record<string, ProjectDraft>>({});
   const [uploadingLogoUrl, setUploadingLogoUrl] = useState<string | null>(null);
   const activeScrapesRef = useRef<Set<string>>(new Set());
+  const renderAbortControllerRef = useRef<AbortController | null>(null);
 
   const urls = useMemo(() => parseUrlLines(urlInput), [urlInput]);
   const orderedDrafts = useMemo(() => urls.map((url) => projectDrafts[url]).filter((draft): draft is ProjectDraft => Boolean(draft)), [projectDrafts, urls]);
@@ -576,18 +584,26 @@ export function ExpressVideoGenerationWorkspace() {
 
     let activeFileName: string | null = null;
     let activeStage = "starting batch";
+    const abortController = new AbortController();
+    renderAbortControllerRef.current = abortController;
 
     try {
+      setIsRenderOverlayOpen(true);
+      setIsCancellingRender(false);
+      setRenderStage("preparing");
+      setRenderOverlayError(null);
       resetDownload();
       const files: ZipEntry[] = [];
       const usedNames = new Set<string>();
 
       for (const [index, project] of readyProjects.entries()) {
+        if (abortController.signal.aborted) throw new VideoExportCancelledError();
         const current = index + 1;
         const renderPayload = applyPreparedProjectEdits(project);
         const fileName = getUniqueFileName(toSafeVideoFileName(renderPayload.projectName), usedNames);
         activeFileName = fileName;
         setCurrentVideoProgress(0);
+        setRenderStage("preparing");
 
         updateFromProgress({
           phase: "rendering",
@@ -600,7 +616,8 @@ export function ExpressVideoGenerationWorkspace() {
         });
 
         activeStage = "preparing logo for browser rendering";
-        const browserRenderPayload = await prepareBrowserRenderPayload(renderPayload, project.sourceUrl);
+        const browserRenderPayload = await prepareBrowserRenderPayload(renderPayload, project.sourceUrl, abortController.signal);
+        if (abortController.signal.aborted) throw new VideoExportCancelledError();
         activeStage = "rendering in this browser";
         const result = await exportSlidesToVideo(
           browserRenderPayload.scenes,
@@ -609,8 +626,11 @@ export function ExpressVideoGenerationWorkspace() {
             setCurrentVideoProgress(renderProgress);
           },
           browserRenderPayload.projectName,
+          (stage) => setRenderStage(stage === "complete" ? "finalizing" : stage),
+          abortController.signal,
         );
         try {
+          if (abortController.signal.aborted) throw new VideoExportCancelledError();
           activeStage = "adding the rendered video to the ZIP";
           files.push({ name: fileName, data: await result.blob.arrayBuffer() });
           setCurrentVideoProgress(1);
@@ -639,7 +659,9 @@ export function ExpressVideoGenerationWorkspace() {
         message: `Preparing ZIP archive with ${files.length} video${files.length === 1 ? "" : "s"}.`,
       });
 
+      if (abortController.signal.aborted) throw new VideoExportCancelledError();
       activeStage = "building the ZIP archive";
+      setRenderStage("finalizing");
       const archiveBlob = createZipBlob(files);
       const archiveUrl = URL.createObjectURL(archiveBlob);
       setDownloadHref(archiveUrl);
@@ -653,7 +675,21 @@ export function ExpressVideoGenerationWorkspace() {
         currentFileName: "express-video-generation.zip",
         message: `Done ${urls.length}/${urls.length}. ZIP is ready.`,
       });
+      setRenderStage("complete");
     } catch (error) {
+      if (abortController.signal.aborted || error instanceof VideoExportCancelledError) {
+        setStatus("cancelled");
+        setStatusMessage("Render cancelled.");
+        setRenderOverlayError(null);
+        setRenderStage("cancelled");
+        setProgress((currentProgress) => ({
+          ...currentProgress,
+          phase: "cancelled",
+          message: "Render cancelled.",
+        }));
+        return;
+      }
+
       const errorMessage = getErrorMessage(error);
       const message = activeFileName
         ? `Failed while ${activeStage} for ${activeFileName}: ${errorMessage}`
@@ -661,12 +697,26 @@ export function ExpressVideoGenerationWorkspace() {
       console.error(`[express-video-generation] ${message}`);
       setStatus("error");
       setStatusMessage(message);
+      setRenderOverlayError(message);
+      setRenderStage("error");
       setProgress((currentProgress) => ({
         ...currentProgress,
         phase: "error",
         message,
       }));
+    } finally {
+      renderAbortControllerRef.current = null;
+      setIsCancellingRender(false);
     }
+  };
+
+  const handleCancelRender = () => {
+    const abortController = renderAbortControllerRef.current;
+    if (!abortController || abortController.signal.aborted) return;
+
+    setIsCancellingRender(true);
+    abortController.abort();
+    cancelVideoExport();
   };
 
   useEffect(() => {
@@ -731,7 +781,9 @@ export function ExpressVideoGenerationWorkspace() {
               ? "Queued"
               : status === "error"
                 ? "Error"
-                : "Idle";
+                : status === "cancelled"
+                  ? "Cancelled"
+                  : "Idle";
 
   return (
     <main className="min-h-[calc(100vh-140px)] bg-slate-950 text-slate-100">
@@ -998,6 +1050,15 @@ export function ExpressVideoGenerationWorkspace() {
           </aside>
         </div>
       </section>
+      <VideoRenderOverlay
+        isOpen={isRenderOverlayOpen}
+        stage={renderStage}
+        progress={currentVideoProgress}
+        detail={renderOverlayError}
+        isCancelling={isCancellingRender}
+        onCancelRender={handleCancelRender}
+        onClose={() => setIsRenderOverlayOpen(false)}
+      />
     </main>
   );
 }

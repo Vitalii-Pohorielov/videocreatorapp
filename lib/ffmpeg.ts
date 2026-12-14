@@ -20,6 +20,28 @@ let latestProgressCallback: ((value: number) => void) | undefined;
 let lastFrameCount = 0;
 let lastOutputFileName: string | null = null;
 let lastFrameExtension: "png" | "jpg" = "png";
+export type VideoExportStage = "preparing" | "rendering" | "encoding" | "finalizing" | "complete" | "cancelled";
+
+export class VideoExportCancelledError extends Error {
+  constructor() {
+    super("Video export cancelled.");
+    this.name = "VideoExportCancelledError";
+  }
+}
+
+function throwIfVideoExportCancelled(signal?: AbortSignal) {
+  if (signal?.aborted) throw new VideoExportCancelledError();
+}
+
+export function cancelVideoExport() {
+  if (ffmpeg) ffmpeg.terminate();
+  ffmpeg = null;
+  isLoaded = false;
+  progressHandlerAttached = false;
+  ffmpegLoadPromise = null;
+  latestProgressCallback = undefined;
+  cleanupRenderSurface();
+}
 let reactRendererPromise:
   | Promise<{
       createRoot: ReactClientModule["createRoot"];
@@ -706,11 +728,22 @@ function toSafeVideoFileName(projectName?: string) {
   return `${baseName || "video-project"}.mp4`;
 }
 
-export async function exportSlidesToVideo(scenes: Scene[], settings: ExportSettings, onProgress?: (value: number) => void, projectName?: string) {
+export async function exportSlidesToVideo(
+  scenes: Scene[],
+  settings: ExportSettings,
+  onProgress?: (value: number) => void,
+  projectName?: string,
+  onStageChange?: (stage: VideoExportStage) => void,
+  signal?: AbortSignal,
+) {
   if (scenes.length === 0) throw new Error("Add at least one scene before exporting.");
+  throwIfVideoExportCancelled(signal);
+  onStageChange?.("preparing");
   onProgress?.(0.02);
   const exportScenes = await prepareSceneImagesForCanvasExport(scenes);
+  throwIfVideoExportCancelled(signal);
   await ensureFFmpegLoaded();
+  throwIfVideoExportCancelled(signal);
   if (!ffmpeg) throw new Error("FFmpeg is not ready yet.");
 
   const hasAnnouncementScenes = exportScenes.some((scene) => isAnnouncementScene(scene));
@@ -727,10 +760,12 @@ export async function exportSlidesToVideo(scenes: Scene[], settings: ExportSetti
   latestProgressCallback = (progress) => {
     onProgress?.(clampProgress(frameRenderWeight + progress * encodeWeight));
   };
+  onStageChange?.("rendering");
   onProgress?.(0.06);
 
   try {
     for (let index = 1; index <= lastFrameCount; index += 1) {
+      throwIfVideoExportCancelled(signal);
       await ffmpeg.deleteFile(`frame${String(index).padStart(4, "0")}.${lastFrameExtension}`).catch(() => undefined);
       if (lastFrameExtension !== frameExtension) {
         await ffmpeg.deleteFile(`frame${String(index).padStart(4, "0")}.${frameExtension}`).catch(() => undefined);
@@ -749,12 +784,14 @@ export async function exportSlidesToVideo(scenes: Scene[], settings: ExportSetti
     };
 
     for (let sceneIndex = 0; sceneIndex < exportScenes.length; sceneIndex += 1) {
+      throwIfVideoExportCancelled(signal);
       const scene = exportScenes[sceneIndex];
       const nextScene = exportScenes[sceneIndex + 1];
       const totalSceneFrameCount = Math.max(1, Math.round(scene.durationSeconds * fps));
       const stillFrameCount = totalSceneFrameCount;
 
       for (let repeat = 0; repeat < stillFrameCount; repeat += 1) {
+        throwIfVideoExportCancelled(signal);
         const sceneProgress = getFrameProgress(repeat, totalSceneFrameCount);
         const normalizedSceneProgress = normalizeSceneProgress(scene, sceneProgress);
         const sceneCanvas = hasAnnouncementScenes
@@ -768,6 +805,7 @@ export async function exportSlidesToVideo(scenes: Scene[], settings: ExportSetti
 
       if (useAnimatedTransitions && hasAnnouncementScenes && nextScene) {
         for (let transitionStep = 0; transitionStep < transitionFrameCount; transitionStep += 1) {
+          throwIfVideoExportCancelled(signal);
           const progress = (transitionStep + 1) / transitionFrameCount;
           const transitionCanvas = await renderTransitionFrame(scene, nextScene, settings, progress, renderCache, exportAssetReadinessCache);
           await writeCanvasFrame(frameIndex, transitionCanvas, frameExtension, frameMimeType, frameQuality);
@@ -778,9 +816,13 @@ export async function exportSlidesToVideo(scenes: Scene[], settings: ExportSetti
       }
     }
 
+    throwIfVideoExportCancelled(signal);
     onProgress?.(frameRenderWeight);
+    onStageChange?.("encoding");
     const outputFileName = `output-${Date.now()}.mp4`;
     await ffmpeg.exec(["-framerate", String(fps), "-i", `frame%04d.${frameExtension}`, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", ffmpegPreset, "-crf", String(crf), "-movflags", "+faststart", outputFileName]);
+    throwIfVideoExportCancelled(signal);
+    onStageChange?.("finalizing");
     const videoData = (await ffmpeg.readFile(outputFileName, "binary")) as Uint8Array;
     const videoBuffer = videoData.buffer.slice(videoData.byteOffset, videoData.byteOffset + videoData.byteLength) as ArrayBuffer;
     const videoBlob = new Blob([videoBuffer], { type: "video/mp4" });
@@ -791,6 +833,7 @@ export async function exportSlidesToVideo(scenes: Scene[], settings: ExportSetti
     lastFrameExtension = frameExtension;
     latestProgressCallback = undefined;
     onProgress?.(1);
+    onStageChange?.("complete");
 
     return {
       blob: videoBlob,

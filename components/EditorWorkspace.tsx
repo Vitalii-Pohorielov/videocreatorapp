@@ -8,8 +8,9 @@ import { SceneInspector } from "@/components/SceneInspector";
 import { SceneTimeline } from "@/components/SceneTimeline";
 import { SceneTypeModal } from "@/components/SceneTypeModal";
 import { StudioPreview } from "@/components/StudioPreview";
+import { VideoRenderOverlay } from "@/components/VideoRenderOverlay";
 import { VideoWorkspaceModal } from "@/components/VideoWorkspaceModal";
-import { exportSlidesToVideo } from "@/lib/ffmpeg";
+import { cancelVideoExport, exportSlidesToVideo, VideoExportCancelledError, type VideoExportStage } from "@/lib/ffmpeg";
 import { loadProject, saveProject } from "@/lib/projectPersistence";
 import { createFreeInitialSceneTrack, createScene, freePromoSceneTypes, freeStylePresets } from "@/lib/sceneDefinitions";
 import { isAnnouncementScene } from "@/lib/sceneTransitions";
@@ -82,6 +83,10 @@ export function EditorWorkspace({
   const restoreWorkspaceState = useStore((state) => state.restoreWorkspaceState);
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
+  const [exportStage, setExportStage] = useState<VideoExportStage | "error">("preparing");
+  const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
+  const [exportDialogError, setExportDialogError] = useState<string | null>(null);
+  const [isCancellingExport, setIsCancellingExport] = useState(false);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("video-project.mp4");
   const [isSceneModalOpen, setIsSceneModalOpen] = useState(false);
@@ -103,6 +108,7 @@ export function EditorWorkspace({
   const lastSavedSignatureRef = useRef<string>("");
   const saveInFlightRef = useRef(false);
   const queuedSaveReasonRef = useRef<"auto" | "manual" | null>(null);
+  const exportAbortControllerRef = useRef<AbortController | null>(null);
 
   const scenes = sceneTrack.scenes;
   const isAnnouncementWorkspace = useMemo(
@@ -451,24 +457,51 @@ export function EditorWorkspace({
       return;
     }
 
+    const abortController = new AbortController();
+    exportAbortControllerRef.current = abortController;
+
     try {
       setIsExporting(true);
+      setIsCancellingExport(false);
+      setIsExportDialogOpen(true);
+      setExportStage("preparing");
+      setExportDialogError(null);
       setExportProgress(0);
       setCloudStatus("Rendering video in your browser...");
       resetDownload();
 
-      const result = await exportSlidesToVideo(scenes, exportSettings, setExportProgress, projectName);
+      const result = await exportSlidesToVideo(scenes, exportSettings, setExportProgress, projectName, setExportStage, abortController.signal);
 
       setDownloadUrl(result.url);
       setDownloadFileName(result.fileName);
       setCloudStatus(`Export complete: ${result.fileName}`);
     } catch (error) {
+      if (abortController.signal.aborted || error instanceof VideoExportCancelledError) {
+        setExportDialogError(null);
+        setExportStage("cancelled");
+        setCloudStatus("Export cancelled.");
+        return;
+      }
+
       const message = error instanceof Error ? error.message : "Could not render video.";
+      setExportDialogError(message);
+      setExportStage("error");
       setCloudStatus(message);
       console.error("[video-export] Export failed", error);
     } finally {
+      exportAbortControllerRef.current = null;
+      setIsCancellingExport(false);
       setIsExporting(false);
     }
+  };
+
+  const handleCancelExport = () => {
+    const abortController = exportAbortControllerRef.current;
+    if (!abortController || abortController.signal.aborted) return;
+
+    setIsCancellingExport(true);
+    abortController.abort();
+    cancelVideoExport();
   };
 
   const runGenerateFromUrl = async (mode: "current" | "new") => {
@@ -885,6 +918,15 @@ export function EditorWorkspace({
           </div>
         </div>
       ) : null}
+      <VideoRenderOverlay
+        isOpen={isExportDialogOpen}
+        stage={exportStage}
+        progress={exportProgress}
+        detail={exportDialogError}
+        isCancelling={isCancellingExport}
+        onCancelRender={handleCancelExport}
+        onClose={() => setIsExportDialogOpen(false)}
+      />
     </main>
   );
 }

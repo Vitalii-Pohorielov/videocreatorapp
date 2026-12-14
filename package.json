@@ -18,6 +18,7 @@
     "@ffmpeg/core": "^0.12.6",
     "@ffmpeg/ffmpeg": "^0.12.10",
     "@ffmpeg/util": "^0.12.1",
+    "@lottiefiles/dotlottie-react": "^0.22.3",
     "@remotion/bundler": "^4.0.451",
     "@remotion/renderer": "^4.0.451",
     "@rspack/binding": "1.7.6",
