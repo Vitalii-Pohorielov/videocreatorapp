@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { DotLottieReact } from "@lottiefiles/dotlottie-react";
 
 import type { VideoExportStage } from "@/lib/ffmpeg";
 
@@ -71,12 +70,10 @@ export function VideoRenderOverlay({ isOpen, stage, progress, detail, isCancelli
                 <path d="m6 6 12 12M18 6 6 18" />
               </svg>
             ) : (
-              <DotLottieReact
-                src="/lottie/video-render-loading.lottie"
-                autoplay
-                loop
-                aria-label="Rendering video"
-                className="h-full w-full"
+              <img
+                src="/lottie/Video%20Editing.svg"
+                alt="Video editing in progress"
+                className="h-full w-full object-contain"
               />
             )}
           </div>
