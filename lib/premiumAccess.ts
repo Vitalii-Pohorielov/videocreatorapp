@@ -35,3 +35,15 @@ export async function getCurrentUserPremiumStatus() {
 
   return Boolean(data?.is_premium);
 }
+
+export async function getPremiumAuthorizationHeader() {
+  const {
+    data: { session },
+    error,
+  } = await getSupabaseBrowserClient().auth.getSession();
+
+  if (error) throw new Error(`Authentication failed: ${error.message}`);
+  if (!session?.access_token) throw new Error("Sign in to use this feature.");
+
+  return { Authorization: `Bearer ${session.access_token}` };
+}

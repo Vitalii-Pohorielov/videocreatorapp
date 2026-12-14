@@ -1196,7 +1196,6 @@ const generatedFontChoices: VideoFontChoice[] = [
   "space",
   "montserrat",
   "oswald",
-  "bebas",
   "playfair",
   "merriweather",
 ];

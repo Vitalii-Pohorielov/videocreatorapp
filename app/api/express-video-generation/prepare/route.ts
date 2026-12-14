@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { generateProjectFromUrl } from "@/lib/siteGenerator";
 import { remoteImageToDataUrl } from "@/lib/remoteImageDataUrl";
+import { requirePremiumApiAccess } from "@/lib/serverPremiumAccess";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,6 +13,9 @@ function getProjectLogo(project: Awaited<ReturnType<typeof generateProjectFromUr
 }
 
 export async function POST(request: Request) {
+  const access = await requirePremiumApiAccess(request);
+  if (!access.allowed) return NextResponse.json({ error: access.error }, { status: access.status });
+
   try {
     const body = (await request.json()) as { url?: string };
     const sourceUrl = (body.url ?? "").trim();

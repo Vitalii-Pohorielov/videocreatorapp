@@ -26,7 +26,6 @@ const fontFamilyMap: Record<BannerFontChoice, string> = {
   jakarta: 'var(--font-plus-jakarta), "Plus Jakarta Sans", sans-serif',
   montserrat: 'var(--font-montserrat), Montserrat, sans-serif',
   oswald: 'var(--font-oswald), Oswald, sans-serif',
-  bebas: 'var(--font-bebas-neue), "Bebas Neue", sans-serif',
   playfair: 'var(--font-playfair-display), "Playfair Display", serif',
   merriweather: 'var(--font-merriweather), Merriweather, serif',
   space: 'var(--font-space-grotesk), "Space Grotesk", sans-serif',
@@ -1412,7 +1411,7 @@ export function BannerWorkspace({ initialProjectId = null }: BannerWorkspaceProp
   const [titleTextLayerBounds, setTitleTextLayerBounds] = useState<LayerBounds | null>(null);
   const [imageLayerBounds, setImageLayerBounds] = useState<LayerBounds | null>(null);
   const [previewLayerBounds, setPreviewLayerBounds] = useState<LayerBounds | null>(null);
-  const previewFontFamily = fontFamilyMap[draft.fontChoice];
+  const previewFontFamily = fontFamilyMap[draft.fontChoice] ?? fontFamilyMap.jakarta;
   const previewAreaRef = useRef<HTMLElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const titleTargetRef = useRef<HTMLDivElement | null>(null);

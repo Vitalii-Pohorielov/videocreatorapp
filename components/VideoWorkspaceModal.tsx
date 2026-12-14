@@ -12,7 +12,7 @@ const workspaceCards = [
     id: "promo" as const,
     eyebrow: "Main editor",
     title: "Promo video",
-    description: "Create short promo videos with the shared server-rendered export pipeline.",
+    description: "Create short promo videos and render them on this device.",
     accentClassName: "hover:border-sky-400/35 hover:bg-sky-400/[0.08]",
   },
   {

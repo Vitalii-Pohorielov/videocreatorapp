@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 
 import { remoteImageToDataUrl } from "@/lib/remoteImageDataUrl";
+import { requirePremiumApiAccess } from "@/lib/serverPremiumAccess";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
 export async function POST(request: Request) {
+  const access = await requirePremiumApiAccess(request);
+  if (!access.allowed) return NextResponse.json({ error: access.error }, { status: access.status });
+
   try {
     const body = (await request.json()) as { url?: string; referer?: string };
     const imageUrl = (body.url ?? "").trim();

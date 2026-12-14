@@ -24,7 +24,7 @@ export function CreateModeSwitcher({ active, className = "" }: CreateModeSwitche
           }`}
         >
           <p className="text-sm font-semibold text-white">Create video</p>
-          <p className="mt-2 text-sm leading-6 text-slate-400">Open the scene editor for promo videos with the same server-rendered export pipeline used by the mobile studio.</p>
+          <p className="mt-2 text-sm leading-6 text-slate-400">Open the scene editor for promo videos rendered on this device.</p>
         </Link>
 
         <Link

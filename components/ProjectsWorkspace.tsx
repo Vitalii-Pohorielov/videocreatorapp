@@ -153,7 +153,7 @@ export function ProjectsWorkspace() {
               >
                 New banner
               </button>
-              {isPremium ? (
+              {isPremium && !isPremiumLoading ? (
                 <Link
                   href="/express-video-generation"
                   className="rounded-2xl border border-sky-300/30 bg-sky-300/10 px-5 py-3 text-sm font-semibold text-sky-100 transition hover:bg-sky-300/15"
@@ -165,9 +165,9 @@ export function ProjectsWorkspace() {
                   type="button"
                   disabled
                   className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-3 text-sm font-semibold text-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
-                  title="Premium only"
+                  title={isPremiumLoading ? "Checking access" : "Premium only"}
                 >
-                  Express render
+                  {isPremiumLoading ? "Checking access..." : "Express render · Premium"}
                 </button>
               )}
             </div>

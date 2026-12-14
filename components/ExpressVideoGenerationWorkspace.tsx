@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { fileToStoredUrl } from "@/lib/imageUpload";
 import { exportSlidesToVideo } from "@/lib/ffmpeg";
+import { getPremiumAuthorizationHeader } from "@/lib/premiumAccess";
 import type { ExportSettings, Scene, SceneTrack } from "@/lib/sceneDefinitions";
 import { splitSloganIntoThreeLines } from "@/lib/sloganLines";
 
@@ -280,7 +281,7 @@ async function prepareBrowserRenderPayload(
   for (const url of remoteLogoUrls) {
     const response = await fetch("/api/express-video-generation/prepare-image", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...(await getPremiumAuthorizationHeader()) },
       body: JSON.stringify({ url, referer: refererUrl }),
     });
     if (!response.ok) throw new Error(await readRenderError(response));
@@ -353,7 +354,6 @@ function parseUrlLines(value: string) {
 }
 
 export function ExpressVideoGenerationWorkspace() {
-  const [renderMode, setRenderMode] = useState<"server" | "browser">("server");
   const [urlInput, setUrlInput] = useState("");
   const [status, setStatus] = useState<BatchStatus>("idle");
   const [statusMessage, setStatusMessage] = useState("Waiting for URLs");
@@ -506,7 +506,7 @@ export function ExpressVideoGenerationWorkspace() {
     try {
       const response = await fetch("/api/express-video-generation/prepare", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(await getPremiumAuthorizationHeader()) },
         body: JSON.stringify({ url }),
       });
       const payload = (await response.json()) as PreparedProject & { error?: string };
@@ -599,41 +599,23 @@ export function ExpressVideoGenerationWorkspace() {
           message: `Rendering ${current}/${urls.length}`,
         });
 
-        if (renderMode === "browser") {
-          activeStage = "rendering in this browser";
-          activeStage = "preparing logo for browser rendering";
-          const browserRenderPayload = await prepareBrowserRenderPayload(renderPayload, project.sourceUrl);
-          activeStage = "rendering in this browser";
-          const result = await exportSlidesToVideo(
-            browserRenderPayload.scenes,
-            browserRenderPayload.exportSettings,
-            (renderProgress) => {
-              setCurrentVideoProgress(renderProgress);
-            },
-            browserRenderPayload.projectName,
-          );
-          try {
-            activeStage = "adding the rendered video to the ZIP";
-            files.push({ name: fileName, data: await result.blob.arrayBuffer() });
-            setCurrentVideoProgress(1);
-          } finally {
-            URL.revokeObjectURL(result.url);
-          }
-        } else {
-          activeStage = "requesting server render";
-          const response = await fetch("/api/mobile-video/render", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify(renderPayload),
-          });
-
-          if (!response.ok) {
-            throw new Error(await readRenderError(response));
-          }
-
-          const videoBuffer = await response.arrayBuffer();
-          files.push({ name: fileName, data: videoBuffer });
+        activeStage = "preparing logo for browser rendering";
+        const browserRenderPayload = await prepareBrowserRenderPayload(renderPayload, project.sourceUrl);
+        activeStage = "rendering in this browser";
+        const result = await exportSlidesToVideo(
+          browserRenderPayload.scenes,
+          browserRenderPayload.exportSettings,
+          (renderProgress) => {
+            setCurrentVideoProgress(renderProgress);
+          },
+          browserRenderPayload.projectName,
+        );
+        try {
+          activeStage = "adding the rendered video to the ZIP";
+          files.push({ name: fileName, data: await result.blob.arrayBuffer() });
           setCurrentVideoProgress(1);
+        } finally {
+          URL.revokeObjectURL(result.url);
         }
 
         updateFromProgress({
@@ -916,33 +898,11 @@ export function ExpressVideoGenerationWorkspace() {
             ) : null}
 
             <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <span className="text-xs font-medium text-slate-400">Render videos on</span>
-              <div role="group" aria-label="Choose where to render express videos" className="inline-flex w-fit items-center gap-1 rounded-lg border border-white/10 bg-slate-950/70 p-1">
-                <button
-                  type="button"
-                  aria-pressed={renderMode === "server"}
-                  disabled={isRunning}
-                  onClick={() => setRenderMode("server")}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition disabled:opacity-60 ${renderMode === "server" ? "bg-white/15 text-white" : "text-slate-400 hover:text-white"}`}
-                >
-                  Server
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={renderMode === "browser"}
-                  disabled={isRunning}
-                  onClick={() => setRenderMode("browser")}
-                  className={`rounded-md px-3 py-1.5 text-xs font-medium transition disabled:opacity-60 ${renderMode === "browser" ? "bg-sky-400/20 text-sky-200" : "text-slate-400 hover:text-white"}`}
-                >
-                  This device
-                </button>
-              </div>
+              <span className="text-xs font-medium text-slate-400">Render videos on this device</span>
             </div>
-            {renderMode === "browser" ? (
-              <p className="mt-2 text-xs leading-5 text-amber-200/75">
-                Videos render sequentially in this tab. A batch of 15 may use substantial device memory; keep this tab open until the ZIP is ready.
-              </p>
-            ) : null}
+            <p className="mt-2 text-xs leading-5 text-amber-200/75">
+              Videos render sequentially in this tab. A batch of 15 may use substantial device memory; keep this tab open until the ZIP is ready.
+            </p>
 
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className={urls.length > MAX_EXPRESS_BATCH_URLS ? "text-xs text-rose-300" : "text-xs text-slate-500"}>
@@ -996,12 +956,12 @@ export function ExpressVideoGenerationWorkspace() {
                   <div className="mt-3">
                     <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
                       <span>Current video</span>
-                      <span>{renderMode === "browser" ? `${Math.round(currentVideoProgress * 100)}%` : "Rendering on server"}</span>
+                      <span>{`${Math.round(currentVideoProgress * 100)}%`}</span>
                     </div>
                     <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
                       <div
-                        className={`h-full rounded-full bg-sky-400 transition-all duration-300 ${renderMode === "server" ? "animate-pulse" : ""}`}
-                        style={{ width: renderMode === "browser" ? `${Math.round(currentVideoProgress * 100)}%` : "40%" }}
+                        className="h-full rounded-full bg-sky-400 transition-all duration-300"
+                        style={{ width: `${Math.round(currentVideoProgress * 100)}%` }}
                       />
                     </div>
                   </div>

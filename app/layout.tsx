@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import {
-  Bebas_Neue,
   Inter,
   Merriweather,
   Montserrat,
@@ -44,12 +43,6 @@ const montserrat = Montserrat({
 const oswald = Oswald({
   subsets: ["latin"],
   variable: "--font-oswald",
-});
-
-const bebasNeue = Bebas_Neue({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-bebas-neue",
 });
 
 const playfairDisplay = Playfair_Display({
@@ -108,7 +101,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${plusJakartaSans.variable} ${inter.variable} ${spaceGrotesk.variable} ${syne.variable} ${montserrat.variable} ${oswald.variable} ${bebasNeue.variable} ${playfairDisplay.variable} ${merriweather.variable} flex min-h-screen flex-col font-sans antialiased`}
+        className={`${plusJakartaSans.variable} ${inter.variable} ${spaceGrotesk.variable} ${syne.variable} ${montserrat.variable} ${oswald.variable} ${playfairDisplay.variable} ${merriweather.variable} flex min-h-screen flex-col font-sans antialiased`}
       >
         <AppHeader />
         <div className="flex-1">{children}</div>

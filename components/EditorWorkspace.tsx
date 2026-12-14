@@ -10,7 +10,6 @@ import { SceneTypeModal } from "@/components/SceneTypeModal";
 import { StudioPreview } from "@/components/StudioPreview";
 import { VideoWorkspaceModal } from "@/components/VideoWorkspaceModal";
 import { exportSlidesToVideo } from "@/lib/ffmpeg";
-import { createMobileVideoRenderPayload, exportMobileVideo } from "@/lib/mobileVideoExport";
 import { loadProject, saveProject } from "@/lib/projectPersistence";
 import { createFreeInitialSceneTrack, createScene, freePromoSceneTypes, freeStylePresets } from "@/lib/sceneDefinitions";
 import { isAnnouncementScene } from "@/lib/sceneTransitions";
@@ -22,7 +21,6 @@ type EditorWorkspaceProps = {
   initialVideoType?: VideoType;
   openVideoTypeModal?: boolean;
   workspaceBasePath?: string;
-  exportMode?: "browser" | "remotion-server";
 };
 
 type WorkspaceSnapshot = {
@@ -63,7 +61,6 @@ export function EditorWorkspace({
   initialVideoType = "promo",
   openVideoTypeModal = false,
   workspaceBasePath = "/editor",
-  exportMode = "browser",
 }: EditorWorkspaceProps) {
   const router = useRouter();
   const { isPremium, isLoading: isPremiumLoading } = usePremiumStatus();
@@ -85,7 +82,6 @@ export function EditorWorkspace({
   const restoreWorkspaceState = useStore((state) => state.restoreWorkspaceState);
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
-  const [activeExportMode, setActiveExportMode] = useState<"browser" | "remotion-server">(exportMode);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("video-project.mp4");
   const [isSceneModalOpen, setIsSceneModalOpen] = useState(false);
@@ -457,18 +453,11 @@ export function EditorWorkspace({
 
     try {
       setIsExporting(true);
-      setExportProgress(activeExportMode === "remotion-server" ? 0.1 : 0);
-      setCloudStatus(activeExportMode === "remotion-server" ? "Rendering video on the server..." : "Rendering video in your browser...");
+      setExportProgress(0);
+      setCloudStatus("Rendering video in your browser...");
       resetDownload();
 
-      const result =
-        activeExportMode === "remotion-server"
-          ? await exportMobileVideo(createMobileVideoRenderPayload(projectName, scenes, exportSettings))
-          : await exportSlidesToVideo(scenes, exportSettings, setExportProgress, projectName);
-
-      if (activeExportMode === "remotion-server") {
-        setExportProgress(1);
-      }
+      const result = await exportSlidesToVideo(scenes, exportSettings, setExportProgress, projectName);
 
       setDownloadUrl(result.url);
       setDownloadFileName(result.fileName);
@@ -809,8 +798,6 @@ export function EditorWorkspace({
               onRedo={handleRedo}
               canUndo={canUndo}
               canRedo={canRedo}
-              exportMode={activeExportMode}
-              onExportModeChange={setActiveExportMode}
               onExport={handleExport}
               onTogglePlayback={togglePlayback}
               onUpdateScene={handlePreviewSceneUpdate}

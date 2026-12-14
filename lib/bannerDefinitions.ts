@@ -15,7 +15,6 @@ export const bannerFontLabels = {
   jakarta: "Plus Jakarta Sans",
   montserrat: "Montserrat",
   oswald: "Oswald",
-  bebas: "Bebas Neue",
   playfair: "Playfair Display",
   merriweather: "Merriweather",
   space: "Space Grotesk",

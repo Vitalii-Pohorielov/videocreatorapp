@@ -83,7 +83,6 @@ export type VideoFontChoice =
   | "syne"
   | "montserrat"
   | "oswald"
-  | "bebas"
   | "playfair"
   | "merriweather";
 
@@ -250,7 +249,6 @@ export const videoFontLabels: Record<VideoFontChoice, string> = {
   syne: "Syne",
   montserrat: "Montserrat",
   oswald: "Oswald",
-  bebas: "Bebas Neue",
   playfair: "Playfair",
   merriweather: "Merriweather",
 };
@@ -262,7 +260,6 @@ export const videoFontFamilyMap: Record<VideoFontChoice, string> = {
   syne: 'var(--font-syne), Syne, system-ui, sans-serif',
   montserrat: 'var(--font-montserrat), Montserrat, system-ui, sans-serif',
   oswald: 'var(--font-oswald), Oswald, "Arial Narrow", sans-serif',
-  bebas: 'var(--font-bebas-neue), "Bebas Neue", Impact, sans-serif',
   playfair: 'var(--font-playfair-display), "Playfair Display", Georgia, serif',
   merriweather: 'var(--font-merriweather), Merriweather, Georgia, serif',
 };

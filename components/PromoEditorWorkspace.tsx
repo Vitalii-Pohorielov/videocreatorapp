@@ -636,5 +636,5 @@ function OldPromoWorkspace({ initialProjectId = null }: { initialProjectId?: str
 }
 
 export function PromoEditorWorkspace({ initialProjectId = null, initialVideoType = "promo", openVideoTypeModal = false }: PromoEditorWorkspaceProps) {
-  return <EditorWorkspace initialProjectId={initialProjectId} initialVideoType={initialVideoType} openVideoTypeModal={openVideoTypeModal} workspaceBasePath="/editor" exportMode="remotion-server" />;
+  return <EditorWorkspace initialProjectId={initialProjectId} initialVideoType={initialVideoType} openVideoTypeModal={openVideoTypeModal} workspaceBasePath="/editor" />;
 }
