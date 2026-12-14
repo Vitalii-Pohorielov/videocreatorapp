@@ -376,7 +376,7 @@ export function StudioPreview({
                             preset={preset}
                             performanceMode="light"
                             renderLayer="background"
-                            progress={1}
+                            progress={sceneProgress}
                             uploadResolution={settings.resolution}
                             uploadProfile={profile}
                           />
@@ -408,7 +408,7 @@ export function StudioPreview({
                             preset={preset}
                             performanceMode="light"
                             renderLayer="background"
-                            progress={1}
+                            progress={transitionProgress}
                             uploadResolution={settings.resolution}
                             uploadProfile={profile}
                           />
@@ -442,7 +442,7 @@ export function StudioPreview({
                           preset={preset}
                           performanceMode="light"
                           renderLayer="background"
-                          progress={1}
+                          progress={sceneProgress}
                           uploadResolution={settings.resolution}
                           uploadProfile={profile}
                         />
