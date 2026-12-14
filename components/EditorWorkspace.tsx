@@ -11,6 +11,7 @@ import { StudioPreview } from "@/components/StudioPreview";
 import { VideoRenderOverlay } from "@/components/VideoRenderOverlay";
 import { VideoWorkspaceModal } from "@/components/VideoWorkspaceModal";
 import { cancelVideoExport, exportSlidesToVideo, VideoExportCancelledError, type VideoExportStage } from "@/lib/ffmpeg";
+import { prepareRemoteLogoImagesForExport } from "@/lib/browserExportAssets";
 import { loadProject, saveProject } from "@/lib/projectPersistence";
 import { createFreeInitialSceneTrack, createScene, freePromoSceneTypes, freeStylePresets } from "@/lib/sceneDefinitions";
 import { isAnnouncementScene } from "@/lib/sceneTransitions";
@@ -470,10 +471,21 @@ export function EditorWorkspace({
       setCloudStatus("Rendering video in your browser...");
       resetDownload();
 
-      const result = await exportSlidesToVideo(scenes, exportSettings, setExportProgress, projectName, setExportStage, abortController.signal);
+      const exportScenes = await prepareRemoteLogoImagesForExport(scenes, sourceUrl, abortController.signal);
+      const result = await exportSlidesToVideo(
+        exportScenes,
+        exportSettings,
+        setExportProgress,
+        projectName,
+        (stage) => {
+          if (stage !== "complete") setExportStage(stage);
+        },
+        abortController.signal,
+      );
 
       setDownloadUrl(result.url);
       setDownloadFileName(result.fileName);
+      setExportStage("complete");
       setCloudStatus(`Export complete: ${result.fileName}`);
     } catch (error) {
       if (abortController.signal.aborted || error instanceof VideoExportCancelledError) {
@@ -924,6 +936,8 @@ export function EditorWorkspace({
         progress={exportProgress}
         detail={exportDialogError}
         isCancelling={isCancellingExport}
+        downloadUrl={downloadUrl}
+        downloadFileName={downloadFileName}
         onCancelRender={handleCancelExport}
         onClose={() => setIsExportDialogOpen(false)}
       />

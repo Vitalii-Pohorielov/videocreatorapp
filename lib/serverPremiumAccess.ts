@@ -4,6 +4,35 @@ type PremiumAccessResult =
   | { allowed: true }
   | { allowed: false; status: 401 | 403 | 503; error: string };
 
+export async function requireAuthenticatedApiAccess(request: Request): Promise<PremiumAccessResult> {
+  const authorization = request.headers.get("authorization");
+  const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+
+  if (!token) {
+    return { allowed: false, status: 401, error: "Sign in to use this feature." };
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return { allowed: false, status: 503, error: "Your account could not be verified." };
+  }
+
+  try {
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data.user) {
+      return { allowed: false, status: 401, error: "Sign in to use this feature." };
+    }
+    return { allowed: true };
+  } catch {
+    return { allowed: false, status: 503, error: "Your account could not be verified." };
+  }
+}
+
 export async function requirePremiumApiAccess(request: Request): Promise<PremiumAccessResult> {
   const authorization = request.headers.get("authorization");
   const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];

@@ -12,6 +12,8 @@ type VideoRenderOverlayProps = {
   progress: number;
   detail?: string | null;
   isCancelling?: boolean;
+  downloadUrl?: string | null;
+  downloadFileName?: string;
   onCancelRender?: () => void;
   onClose?: () => void;
 };
@@ -28,7 +30,17 @@ const stageStatusLabels = {
   pending: "Pending",
 } as const;
 
-export function VideoRenderOverlay({ isOpen, stage, progress, detail, isCancelling = false, onCancelRender, onClose }: VideoRenderOverlayProps) {
+export function VideoRenderOverlay({
+  isOpen,
+  stage,
+  progress,
+  detail,
+  isCancelling = false,
+  downloadUrl,
+  downloadFileName = "video-project.mp4",
+  onCancelRender,
+  onClose,
+}: VideoRenderOverlayProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const isFinished = stage === "complete" || stage === "error" || stage === "cancelled";
   const currentStageIndex = stages.findIndex(({ id }) => id === stage);
@@ -159,14 +171,26 @@ export function VideoRenderOverlay({ isOpen, stage, progress, detail, isCancelli
         ) : null}
 
         {isFinished ? (
-          <button
-            type="button"
-            autoFocus
-            onClick={onClose}
-            className="mt-7 w-full rounded-xl bg-sky-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-sky-300"
-          >
-            {stage === "complete" ? "Continue" : "Close"}
-          </button>
+          stage === "complete" && downloadUrl ? (
+            <a
+              href={downloadUrl}
+              download={downloadFileName}
+              autoFocus
+              onClick={onClose}
+              className="mt-7 flex w-full items-center justify-center rounded-xl bg-sky-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-sky-300"
+            >
+              Download
+            </a>
+          ) : (
+            <button
+              type="button"
+              autoFocus
+              onClick={onClose}
+              className="mt-7 w-full rounded-xl bg-sky-400 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-sky-300"
+            >
+              Close
+            </button>
+          )
         ) : null}
       </div>
       <style jsx>{`
