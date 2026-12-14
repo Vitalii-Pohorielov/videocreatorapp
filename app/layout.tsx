@@ -10,8 +10,7 @@ import {
   Syne,
 } from "next/font/google";
 
-import { AppFooter } from "@/components/AppFooter";
-import { AppHeader } from "@/components/AppHeader";
+import { AppShell } from "@/components/AppShell";
 
 import "./globals.css";
 
@@ -103,9 +102,7 @@ export default function RootLayout({
       <body
         className={`${plusJakartaSans.variable} ${inter.variable} ${spaceGrotesk.variable} ${syne.variable} ${montserrat.variable} ${oswald.variable} ${playfairDisplay.variable} ${merriweather.variable} flex min-h-screen flex-col font-sans antialiased`}
       >
-        <AppHeader />
-        <div className="flex-1">{children}</div>
-        <AppFooter />
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );
