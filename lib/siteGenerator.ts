@@ -1,6 +1,7 @@
 "use server";
 
 import { getFeatureAnimatedIcons } from "@/lib/animatedFeatureIcons";
+import { generateIttenPalette } from "@/lib/ittenPalette";
 import { createScene, getRandomAudienceTitle, presetDefaults, type ExportSettings, type Scene, type SceneTrack, type TemplatePreset, type VideoFontChoice } from "@/lib/sceneDefinitions";
 import { splitSloganIntoThreeLines } from "@/lib/sloganLines";
 import { captureWebsiteScreenshotWithFinalUrl } from "@/lib/websiteScreenshot";
@@ -2446,7 +2447,7 @@ function buildProjectPayloadFromPlan(
   // scroll (keeping "www." and any path) instead of the scraped source URL.
   const urlLabel = getUrlLabel(urlLabelSource);
   const preset = generatedPresets.includes(plan.preset) ? plan.preset : "white";
-  const presetColors = presetDefaults[preset];
+  const palette = generateIttenPalette(presetDefaults[preset]);
   const brief = plan.brief;
   const scenes: Scene[] = [];
   const usedSceneText = new Set<string>();
@@ -2669,9 +2670,9 @@ function buildProjectPayloadFromPlan(
     exportSettings: {
       fps: 30,
       transitionSeconds: 0.4,
-      backgroundColor: presetColors.backgroundColor,
-      textColor: presetColors.textColor,
-      accentColor: presetColors.accentColor,
+      backgroundColor: palette.backgroundColor,
+      textColor: palette.textColor,
+      accentColor: palette.accentColor,
       fontChoice: randomGeneratedFontChoice(),
       preset,
       resolution: "720p",
