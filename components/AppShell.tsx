@@ -1,12 +1,17 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { AuthGate } from "@/components/AuthGate";
 import { AppFooter } from "@/components/AppFooter";
 import { AppHeader } from "@/components/AppHeader";
-import { ExpressVideoGenerationWorkspace } from "@/components/ExpressVideoGenerationWorkspace";
+
+const ExpressVideoGenerationWorkspace = dynamic(
+  () => import("@/components/ExpressVideoGenerationWorkspace").then((module) => module.ExpressVideoGenerationWorkspace),
+  { ssr: false, loading: () => null },
+);
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
