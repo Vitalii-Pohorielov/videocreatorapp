@@ -3,9 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { fileToStoredUrl } from "@/lib/imageUpload";
-import { cancelVideoExport, exportSlidesToVideo, VideoExportCancelledError, type VideoExportStage } from "@/lib/ffmpeg";
+import { cancelVideoExport, exportSlidesToVideo, VideoExportCancelledError } from "@/lib/ffmpeg";
 import { getPremiumAuthorizationHeader } from "@/lib/premiumAccess";
-import { VideoRenderOverlay } from "@/components/VideoRenderOverlay";
 import {
   clearExpressRenderCheckpoints,
   loadExpressRenderCheckpoint,
@@ -382,9 +381,6 @@ export function ExpressVideoGenerationWorkspace() {
   const [downloadHref, setDownloadHref] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("express-video-generation.zip");
   const [currentVideoProgress, setCurrentVideoProgress] = useState(0);
-  const [renderStage, setRenderStage] = useState<VideoExportStage | "error">("preparing");
-  const [isRenderOverlayOpen, setIsRenderOverlayOpen] = useState(false);
-  const [renderOverlayError, setRenderOverlayError] = useState<string | null>(null);
   const [isCancellingRender, setIsCancellingRender] = useState(false);
   const [progress, setProgress] = useState<BatchProgress>({
     phase: "idle",
@@ -687,10 +683,7 @@ export function ExpressVideoGenerationWorkspace() {
     renderAbortControllerRef.current = abortController;
 
     try {
-      setIsRenderOverlayOpen(true);
       setIsCancellingRender(false);
-      setRenderStage(resume?.checkpoint.renderStage ?? "preparing");
-      setRenderOverlayError(resume?.checkpoint.error ?? null);
       if (!resume) {
         try {
           await clearExpressRenderCheckpoints();
@@ -710,7 +703,6 @@ export function ExpressVideoGenerationWorkspace() {
         const fileName = getUniqueFileName(toSafeVideoFileName(renderPayload.projectName), usedNames);
         activeFileName = fileName;
         setCurrentVideoProgress(0);
-        setRenderStage("preparing");
 
         updateFromProgress({
           phase: "rendering",
@@ -757,7 +749,6 @@ export function ExpressVideoGenerationWorkspace() {
           browserRenderPayload.projectName,
           (stage) => {
             const nextStage = stage === "complete" ? "finalizing" : stage;
-            setRenderStage(nextStage);
             void persistCheckpoint({ renderStage: nextStage });
           },
           abortController.signal,
@@ -835,7 +826,6 @@ export function ExpressVideoGenerationWorkspace() {
 
       if (abortController.signal.aborted) throw new VideoExportCancelledError();
       activeStage = "building the ZIP archive";
-      setRenderStage("finalizing");
       const archiveBlob = await createZipBlob(files);
       await persistCheckpoint({
         state: "done",
@@ -864,13 +854,10 @@ export function ExpressVideoGenerationWorkspace() {
         currentFileName: "express-video-generation.zip",
         message: `Done ${totalProjects}/${totalProjects}. ZIP is ready.`,
       });
-      setRenderStage("complete");
     } catch (error) {
       if (abortController.signal.aborted || error instanceof VideoExportCancelledError) {
         setStatus("cancelled");
         setStatusMessage("Render cancelled.");
-        setRenderOverlayError(null);
-        setRenderStage("cancelled");
         setProgress((currentProgress) => ({
           ...currentProgress,
           phase: "cancelled",
@@ -887,8 +874,6 @@ export function ExpressVideoGenerationWorkspace() {
       console.error(`[express-video-generation] ${message}`);
       setStatus("error");
       setStatusMessage(message);
-      setRenderOverlayError(message);
-      setRenderStage("error");
       setProgress((currentProgress) => ({
         ...currentProgress,
         phase: "error",
@@ -939,10 +924,8 @@ export function ExpressVideoGenerationWorkspace() {
           setProgress(checkpoint.progress);
           setStatus("done");
           setStatusMessage(checkpoint.progress.message);
-          setRenderStage("complete");
           setDownloadHref(URL.createObjectURL(checkpoint.archive));
           setDownloadFileName("express-video-generation.zip");
-          setIsRenderOverlayOpen(true);
           return;
         }
 
@@ -956,10 +939,7 @@ export function ExpressVideoGenerationWorkspace() {
         setProgress(checkpoint.progress);
         setStatus(checkpoint.progress.phase);
         setStatusMessage(checkpoint.progress.message);
-        setRenderStage(checkpoint.renderStage);
         setCurrentVideoProgress(checkpoint.currentVideoProgress);
-        setIsRenderOverlayOpen(true);
-        setRenderOverlayError(null);
         await handleGenerateRef.current({ checkpoint, files });
       } catch (error) {
         console.error("[express-video-generation] Could not restore the active render.", error);
@@ -1269,6 +1249,16 @@ export function ExpressVideoGenerationWorkspace() {
                     </div>
                   </div>
                 ) : null}
+                {isRunning ? (
+                  <button
+                    type="button"
+                    onClick={handleCancelRender}
+                    disabled={isCancellingRender}
+                    className="mt-3 rounded-lg border border-rose-300/25 bg-rose-400/10 px-3 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-400/15 disabled:cursor-wait disabled:opacity-60"
+                  >
+                    {isCancellingRender ? "Cancelling render..." : "Cancel render"}
+                  </button>
+                ) : null}
               </div>
               <div className="rounded-lg border border-white/10 bg-slate-950/60 p-3">
                 <p className="text-xs uppercase tracking-[0.16em] text-slate-500">Progress</p>
@@ -1301,15 +1291,6 @@ export function ExpressVideoGenerationWorkspace() {
           </aside>
         </div>
       </section>
-      <VideoRenderOverlay
-        isOpen={isRenderOverlayOpen}
-        stage={renderStage}
-        progress={currentVideoProgress}
-        detail={renderOverlayError}
-        isCancelling={isCancellingRender}
-        onCancelRender={handleCancelRender}
-        onClose={() => setIsRenderOverlayOpen(false)}
-      />
     </main>
   );
 }
