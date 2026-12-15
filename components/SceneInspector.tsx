@@ -1,6 +1,7 @@
 "use client";
 
-import { memo, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { memo, useId, useState, type ChangeEvent, type DragEvent, type ReactNode } from "react";
 
 import { getFeatureAnimatedIcons } from "@/lib/animatedFeatureIcons";
 import { fileToStoredUrl } from "@/lib/imageUpload";
@@ -185,23 +186,51 @@ function getRandomStyleSnapshot(allowedPresets: TemplatePreset[]): StyleSnapshot
 }
 
 function InspectorSection({ title, description, defaultOpen = false, children }: { title: string; description?: string; defaultOpen?: boolean; children: ReactNode }) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
+  const prefersReducedMotion = useReducedMotion();
+  const contentId = useId();
+
+  const expandTransition = prefersReducedMotion
+    ? { duration: 0 }
+    : { height: { duration: 0.32, ease: [0.22, 1, 0.36, 1] as const }, opacity: { duration: 0.2, ease: "easeOut" as const } };
+
   return (
-    <details open={defaultOpen} className="ui-disclosure group rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-      <summary className="cursor-pointer list-none">
+    <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? contentId : undefined}
+        onClick={() => setIsOpen((open) => !open)}
+        className="w-full cursor-pointer text-left"
+      >
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-medium text-white">{title}</p>
             {description ? <p className="mt-1 text-sm text-slate-400">{description}</p> : null}
           </div>
-          <span className="text-slate-500 transition-transform duration-200 group-open:rotate-180" aria-hidden="true">
+          <span className={`text-slate-500 transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`} aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
               <path d="M4 6.5L8 10L12 6.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </span>
         </div>
-      </summary>
-      <div className="ui-disclosure-body mt-4">{children}</div>
-    </details>
+      </button>
+      <AnimatePresence initial={false}>
+        {isOpen ? (
+          <motion.div
+            id={contentId}
+            key="content"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={expandTransition}
+            className="overflow-hidden"
+          >
+            <div className="pt-4">{children}</div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
+    </section>
   );
 }
 

@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
@@ -12,6 +13,7 @@ import { usePremiumStatus } from "@/lib/usePremiumStatus";
 export function AppHeader() {
   const { isLoading, user } = useAuthSession();
   const { isPremium } = usePremiumStatus();
+  const prefersReducedMotion = useReducedMotion();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -99,42 +101,51 @@ export function AppHeader() {
                 )}
               </button>
 
-              {isMenuOpen ? (
-                <div className="absolute right-0 top-[calc(100%+0.75rem)] w-64 max-w-[calc(100vw-1rem)] overflow-hidden rounded-3xl border border-white/10 bg-slate-950/95 p-2 shadow-[0_24px_80px_rgba(2,6,23,0.45)] backdrop-blur-xl">
-                  <div className="border-b border-white/10 px-3 py-3">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-medium text-white">{user.user_metadata?.full_name ?? user.user_metadata?.name ?? "User"}</p>
-                      {isPremium ? (
-                        <span className="shrink-0 rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-200">
-                          Premium
-                        </span>
-                      ) : (
-                        <span className="shrink-0 rounded-full border border-slate-300/20 bg-slate-300/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-200">
-                          Free
-                        </span>
-                      )}
+              <AnimatePresence initial={false}>
+                {isMenuOpen ? (
+                  <motion.div
+                    initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.98, pointerEvents: "none" }}
+                    transition={prefersReducedMotion ? { duration: 0.01 } : { type: "spring", stiffness: 480, damping: 34, mass: 0.7 }}
+                    style={{ transformOrigin: "top right" }}
+                    className="absolute right-0 top-[calc(100%+0.75rem)] w-64 max-w-[calc(100vw-1rem)] overflow-hidden rounded-3xl border border-white/10 bg-slate-950/95 p-2 shadow-[0_24px_80px_rgba(2,6,23,0.45)] backdrop-blur-xl"
+                  >
+                    <div className="border-b border-white/10 px-3 py-3">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-sm font-medium text-white">{user.user_metadata?.full_name ?? user.user_metadata?.name ?? "User"}</p>
+                        {isPremium ? (
+                          <span className="shrink-0 rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-200">
+                            Premium
+                          </span>
+                        ) : (
+                          <span className="shrink-0 rounded-full border border-slate-300/20 bg-slate-300/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-200">
+                            Free
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-xs text-slate-400">{user.email}</p>
                     </div>
-                    <p className="truncate text-xs text-slate-400">{user.email}</p>
-                  </div>
 
-                  <div className="mt-2 flex flex-col gap-1">
-                    <Link
-                      href="/projects"
-                      onClick={() => setIsMenuOpen(false)}
-                      className="rounded-2xl px-3 py-2.5 text-sm text-white transition hover:bg-white/[0.06]"
-                    >
-                      Open projects
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={handleSignOut}
-                      className="rounded-2xl px-3 py-2.5 text-left text-sm text-rose-300 transition hover:bg-rose-400/10"
-                    >
-                      Sign out
-                    </button>
-                  </div>
-                </div>
-              ) : null}
+                    <div className="mt-2 flex flex-col gap-1">
+                      <Link
+                        href="/projects"
+                        onClick={() => setIsMenuOpen(false)}
+                        className="rounded-2xl px-3 py-2.5 text-sm text-white transition hover:bg-white/[0.06]"
+                      >
+                        Open projects
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={handleSignOut}
+                        className="rounded-2xl px-3 py-2.5 text-left text-sm text-rose-300 transition hover:bg-rose-400/10"
+                      >
+                        Sign out
+                      </button>
+                    </div>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
             </div>
           ) : null}
         </div>
