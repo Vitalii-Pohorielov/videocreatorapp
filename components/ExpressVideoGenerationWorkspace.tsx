@@ -13,6 +13,7 @@ import { splitSloganIntoThreeLines } from "@/lib/sloganLines";
 // Defined locally because that module imports server-only dependencies
 // (fs, @remotion/renderer) that cannot be bundled into a client component.
 const MAX_EXPRESS_BATCH_URLS = 15;
+const EXPRESS_DRAFT_STORAGE_KEY = "express-video-generation:draft:v1";
 
 type BatchStatus = "idle" | "queued" | "scraping" | "rendering" | "zipping" | "done" | "error" | "cancelled";
 type ProjectStatus = "queued" | "scraping" | "ready" | "error";
@@ -378,8 +379,42 @@ export function ExpressVideoGenerationWorkspace() {
   });
   const [projectDrafts, setProjectDrafts] = useState<Record<string, ProjectDraft>>({});
   const [uploadingLogoUrl, setUploadingLogoUrl] = useState<string | null>(null);
+  const [isDraftRestored, setIsDraftRestored] = useState(false);
   const activeScrapesRef = useRef<Set<string>>(new Set());
   const renderAbortControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    try {
+      const savedDraft = window.localStorage.getItem(EXPRESS_DRAFT_STORAGE_KEY);
+      if (savedDraft) {
+        const parsed = JSON.parse(savedDraft) as { urlInput?: unknown; projectDrafts?: unknown };
+        if (typeof parsed.urlInput === "string") setUrlInput(parsed.urlInput);
+        if (parsed.projectDrafts && typeof parsed.projectDrafts === "object" && !Array.isArray(parsed.projectDrafts)) {
+          const drafts = parsed.projectDrafts as Record<string, ProjectDraft>;
+          // A scrape may have been interrupted by navigation. Queue it again on restore.
+          setProjectDrafts(Object.fromEntries(Object.entries(drafts).map(([url, draft]) => [
+            url,
+            draft?.status === "scraping" || draft?.status === "queued"
+              ? { ...draft, status: "queued" as const }
+              : draft,
+          ])));
+        }
+      }
+    } catch (error) {
+      console.warn("Could not restore Express Video Generation draft.", error);
+    } finally {
+      setIsDraftRestored(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isDraftRestored) return;
+    try {
+      window.localStorage.setItem(EXPRESS_DRAFT_STORAGE_KEY, JSON.stringify({ urlInput, projectDrafts }));
+    } catch (error) {
+      console.warn("Could not save Express Video Generation draft.", error);
+    }
+  }, [isDraftRestored, projectDrafts, urlInput]);
 
   const urls = useMemo(() => parseUrlLines(urlInput), [urlInput]);
   const orderedDrafts = useMemo(() => urls.map((url) => projectDrafts[url]).filter((draft): draft is ProjectDraft => Boolean(draft)), [projectDrafts, urls]);
@@ -720,6 +755,7 @@ export function ExpressVideoGenerationWorkspace() {
   };
 
   useEffect(() => {
+    if (!isDraftRestored) return undefined;
     setProjectDrafts((currentDrafts) => {
       const currentUrls = Object.keys(currentDrafts);
       const hasSameUrls = currentUrls.length === urls.length && urls.every((url) => Boolean(currentDrafts[url]));
@@ -752,7 +788,7 @@ export function ExpressVideoGenerationWorkspace() {
     }, 650);
 
     return () => window.clearTimeout(timer);
-  }, [urls, projectDrafts]);
+  }, [isDraftRestored, urls, projectDrafts]);
 
   useEffect(() => {
     return () => {
