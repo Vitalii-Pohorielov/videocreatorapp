@@ -404,6 +404,22 @@ export function StudioPreview({
                         </div>
                       </div>
                     </>
+                  ) : isPlaying ? (
+                    <div className="absolute inset-0">
+                      <SceneStage
+                        scene={scene}
+                        backgroundColor={backgroundColor}
+                        accentColor={accentColor}
+                        textColor={textColor}
+                        fontChoice={settings.fontChoice}
+                        preset={preset}
+                        performanceMode="light"
+                        renderLayer="full"
+                        progress={sceneProgress}
+                        uploadResolution={settings.resolution}
+                        uploadProfile={profile}
+                      />
+                    </div>
                   ) : (
                     <>
                       <div className="absolute inset-0">
