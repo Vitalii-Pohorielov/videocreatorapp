@@ -186,7 +186,7 @@ function getRandomStyleSnapshot(allowedPresets: TemplatePreset[]): StyleSnapshot
 
 function InspectorSection({ title, description, defaultOpen = false, children }: { title: string; description?: string; defaultOpen?: boolean; children: ReactNode }) {
   return (
-    <details open={defaultOpen} className="group rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+    <details open={defaultOpen} className="ui-disclosure group rounded-2xl border border-white/10 bg-white/[0.04] p-4">
       <summary className="cursor-pointer list-none">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -200,7 +200,7 @@ function InspectorSection({ title, description, defaultOpen = false, children }:
           </span>
         </div>
       </summary>
-      <div className="mt-4">{children}</div>
+      <div className="ui-disclosure-body mt-4">{children}</div>
     </details>
   );
 }
@@ -256,7 +256,7 @@ export const SceneInspector = memo(function SceneInspector({
 
   if (!scene) {
     return (
-      <aside className="flex min-h-0 flex-col overflow-hidden rounded-[22px] border border-white/10 bg-slate-950/70 p-4 shadow-[0_16px_40px_rgba(2,6,23,0.35)] backdrop-blur sm:rounded-3xl xl:h-full">
+      <aside className="ui-enter-right flex min-h-0 flex-col overflow-hidden rounded-[22px] border border-white/10 bg-slate-950/70 p-4 shadow-[0_16px_40px_rgba(2,6,23,0.35)] backdrop-blur sm:rounded-3xl xl:h-full">
         <div className="mb-4 shrink-0">
           <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Inspector</p>
           <h2 className="mt-1 text-lg font-semibold text-white">No scene selected</h2>
@@ -431,7 +431,7 @@ export const SceneInspector = memo(function SceneInspector({
   };
 
   return (
-    <aside className="flex min-h-0 flex-col overflow-hidden rounded-[22px] border border-white/10 bg-slate-950/70 p-4 shadow-[0_16px_40px_rgba(2,6,23,0.35)] backdrop-blur sm:rounded-3xl xl:h-full">
+    <aside className="ui-enter-right flex min-h-0 flex-col overflow-hidden rounded-[22px] border border-white/10 bg-slate-950/70 p-4 shadow-[0_16px_40px_rgba(2,6,23,0.35)] backdrop-blur sm:rounded-3xl xl:h-full">
       <div className="mb-4 shrink-0">
         <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Inspector</p>
         <h2 className="mt-1 text-lg font-semibold text-white">{scene.name}</h2>

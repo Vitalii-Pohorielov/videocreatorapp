@@ -139,7 +139,7 @@ export function LandingScreen() {
     <main ref={mainRef} className="h-[calc(100vh-72px)] overflow-y-auto scroll-smooth px-6 text-slate-100 sm:px-8 lg:px-12">
       <section ref={heroRef} className="snap-start">
         <div className="mx-auto flex min-h-[calc(100vh-72px)] w-full max-w-5xl flex-col items-center justify-center py-6 text-center">
-          <div className="max-w-4xl">
+          <div className="ui-enter max-w-4xl">
             <p className="mb-3 text-xs font-semibold uppercase tracking-[0.28em] text-sky-300">PROMO VIDEO BUILDER</p>
             <h1 className="text-5xl font-semibold leading-[0.92] tracking-[-0.06em] text-white sm:text-6xl xl:text-6xl">
               Instant Promo Videos for{" "}

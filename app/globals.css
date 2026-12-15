@@ -24,6 +24,72 @@ body {
   overflow-x: clip;
 }
 
+@keyframes uiEntrance {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.ui-enter {
+  animation: uiEntrance 560ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+@keyframes uiEnterFromRight {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ui-enter-right {
+  animation: uiEnterFromRight 460ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.ui-enter-stagger > * {
+  animation: uiEntrance 520ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.ui-enter-stagger > *:nth-child(1) { animation-delay: 35ms; }
+.ui-enter-stagger > *:nth-child(2) { animation-delay: 85ms; }
+.ui-enter-stagger > *:nth-child(3) { animation-delay: 135ms; }
+.ui-enter-stagger > *:nth-child(4) { animation-delay: 185ms; }
+.ui-enter-stagger > *:nth-child(5) { animation-delay: 235ms; }
+.ui-enter-stagger > *:nth-child(6) { animation-delay: 285ms; }
+
+.ui-disclosure[open] > .ui-disclosure-body {
+  animation: uiDisclosureReveal 220ms ease-out both;
+  transform-origin: top;
+}
+
+@keyframes uiDisclosureReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-enter,
+  .ui-enter-right,
+  .ui-disclosure[open] > .ui-disclosure-body,
+  .ui-enter-stagger > * {
+    animation: none;
+  }
+}
+
 body {
   min-height: 100vh;
   background:

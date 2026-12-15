@@ -127,7 +127,7 @@ export function ProjectsWorkspace() {
   return (
     <main className="min-h-[calc(100vh-72px)] bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.16),transparent_32%),linear-gradient(180deg,#060b16_0%,#0b1220_44%,#0f172a_100%)] px-4 py-6 text-slate-100">
       <div className="mx-auto flex max-w-6xl flex-col gap-6">
-        <section className="rounded-[32px] border border-white/10 bg-slate-950/70 px-6 py-6 shadow-[0_24px_80px_rgba(2,6,23,0.45)] backdrop-blur">
+        <section className="ui-enter rounded-[32px] border border-white/10 bg-slate-950/70 px-6 py-6 shadow-[0_24px_80px_rgba(2,6,23,0.45)] backdrop-blur">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-[400px]">
               <p className="text-xs uppercase tracking-[0.28em] text-sky-300">Workspace</p>
@@ -174,7 +174,7 @@ export function ProjectsWorkspace() {
           </div>
         </section>
 
-        <section className="rounded-[32px] border border-white/10 bg-slate-950/70 px-6 py-6 shadow-[0_16px_40px_rgba(2,6,23,0.35)] backdrop-blur">
+        <section className="ui-enter rounded-[32px] border border-white/10 bg-slate-950/70 px-6 py-6 shadow-[0_16px_40px_rgba(2,6,23,0.35)] backdrop-blur" style={{ animationDelay: "90ms" }}>
           <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-xs uppercase tracking-[0.24em] text-slate-500">Library</p>
@@ -252,7 +252,7 @@ export function ProjectsWorkspace() {
           ) : null}
 
           {!isLoading && !error && filteredProjects.length > 0 ? (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            <div className="ui-enter-stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               {filteredProjects.map((project) => (
                 <article key={project.id} className="flex min-h-[220px] flex-col rounded-3xl border border-white/10 bg-white/[0.04] p-5 transition hover:border-sky-400/40 hover:bg-white/[0.07]">
                   <div className="flex items-start justify-between gap-3">
