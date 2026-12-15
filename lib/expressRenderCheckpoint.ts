@@ -21,7 +21,6 @@ export type ExpressRenderProgress = {
 
 export type ExpressRenderCheckpoint = {
   id: string;
-  scope: string;
   state: "running" | "done" | "error" | "cancelled";
   projects: ExpressRenderProject[];
   nextProjectIndex: number;
@@ -47,10 +46,6 @@ const CHECKPOINT_STORE = "checkpoint";
 const VIDEO_STORE = "videos";
 const ACTIVE_CHECKPOINT_KEY = "active";
 
-function checkpointKey(scope: string) {
-  return `${ACTIVE_CHECKPOINT_KEY}:${scope}`;
-}
-
 function openDatabase() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
@@ -68,7 +63,7 @@ export async function saveExpressRenderCheckpoint(checkpoint: ExpressRenderCheck
   const database = await openDatabase();
   await new Promise<void>((resolve, reject) => {
     const transaction = database.transaction(CHECKPOINT_STORE, "readwrite");
-    transaction.objectStore(CHECKPOINT_STORE).put(checkpoint, checkpointKey(checkpoint.scope));
+    transaction.objectStore(CHECKPOINT_STORE).put(checkpoint, ACTIVE_CHECKPOINT_KEY);
     transaction.oncomplete = () => resolve();
     transaction.onerror = () => reject(transaction.error ?? new Error("Could not save render checkpoint."));
     transaction.onabort = () => reject(transaction.error ?? new Error("Render checkpoint save was aborted."));
@@ -76,25 +71,11 @@ export async function saveExpressRenderCheckpoint(checkpoint: ExpressRenderCheck
   database.close();
 }
 
-export async function loadExpressRenderCheckpoint(scope: string) {
+export async function loadExpressRenderCheckpoint() {
   const database = await openDatabase();
   const checkpoint = await new Promise<ExpressRenderCheckpoint | undefined>((resolve, reject) => {
-    const store = database.transaction(CHECKPOINT_STORE, "readonly").objectStore(CHECKPOINT_STORE);
-    const request = store.get(checkpointKey(scope));
-    request.onsuccess = () => {
-      const saved = request.result as ExpressRenderCheckpoint | undefined;
-      if (saved || scope !== "express-video-generation") {
-        resolve(saved);
-        return;
-      }
-
-      const legacyRequest = store.get(ACTIVE_CHECKPOINT_KEY);
-      legacyRequest.onsuccess = () => {
-        const legacy = legacyRequest.result as ExpressRenderCheckpoint | undefined;
-        resolve(legacy ? { ...legacy, scope } : undefined);
-      };
-      legacyRequest.onerror = () => reject(legacyRequest.error ?? new Error("Could not read legacy render checkpoint."));
-    };
+    const request = database.transaction(CHECKPOINT_STORE, "readonly").objectStore(CHECKPOINT_STORE).get(ACTIVE_CHECKPOINT_KEY);
+    request.onsuccess = () => resolve(request.result as ExpressRenderCheckpoint | undefined);
     request.onerror = () => reject(request.error ?? new Error("Could not read render checkpoint."));
   });
   database.close();
@@ -124,25 +105,17 @@ export async function loadExpressRenderVideos(jobId: string) {
   return videos.sort((left, right) => left.projectIndex - right.projectIndex);
 }
 
-export async function clearExpressRenderCheckpoints(scope: string) {
+export async function clearExpressRenderCheckpoints() {
   const database = await openDatabase();
   await new Promise<void>((resolve, reject) => {
     const transaction = database.transaction([CHECKPOINT_STORE, VIDEO_STORE], "readwrite");
-    const checkpointStore = transaction.objectStore(CHECKPOINT_STORE);
-    const key = checkpointKey(scope);
-    const checkpointRequest = checkpointStore.get(key);
-    checkpointStore.delete(key);
-    if (scope === "express-video-generation") checkpointStore.delete(ACTIVE_CHECKPOINT_KEY);
+    transaction.objectStore(CHECKPOINT_STORE).delete(ACTIVE_CHECKPOINT_KEY);
     const videos = transaction.objectStore(VIDEO_STORE);
-    let oldJobId: string | undefined;
-    checkpointRequest.onsuccess = () => {
-      oldJobId = (checkpointRequest.result as ExpressRenderCheckpoint | undefined)?.id;
-    };
     const request = videos.openCursor();
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) return;
-      if (oldJobId && (cursor.value as ExpressRenderVideoCheckpoint).jobId === oldJobId) cursor.delete();
+      cursor.delete();
       cursor.continue();
     };
     transaction.oncomplete = () => resolve();

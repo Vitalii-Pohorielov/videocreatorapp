@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { Route } from "next";
 import { useMemo } from "react";
 import { useEffect, useState } from "react";
 
@@ -171,14 +170,6 @@ export function ProjectsWorkspace() {
                   {isPremiumLoading ? "Checking access..." : "Express render · Premium"}
                 </button>
               )}
-              {isPremium && !isPremiumLoading ? (
-                <Link
-                  href={"/batch-studio" as Route}
-                  className="rounded-2xl border border-violet-300/30 bg-violet-300/10 px-5 py-3 text-sm font-semibold text-violet-100 transition hover:bg-violet-300/15"
-                >
-                  Batch Studio
-                </Link>
-              ) : null}
             </div>
           </div>
         </section>
