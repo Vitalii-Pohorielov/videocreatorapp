@@ -1856,15 +1856,15 @@ export function BannerWorkspace({ initialProjectId = null }: BannerWorkspaceProp
 
   return (
     <>
-      <main className="h-[calc(100vh-72px)] overflow-hidden bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.16),transparent_32%),linear-gradient(180deg,#060b16_0%,#0b1220_44%,#0f172a_100%)] px-4 py-6 text-slate-100">
-      <div className="mx-auto flex h-full max-w-7xl flex-col gap-6">
+      <main className="h-[100dvh] overflow-hidden bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.16),transparent_32%),linear-gradient(180deg,#060b16_0%,#0b1220_44%,#0f172a_100%)] px-3 py-3 text-slate-100 sm:px-4 sm:py-4">
+      <div className="flex h-full w-full flex-col gap-4">
         <section className="relative z-40 overflow-visible rounded-[28px] border border-white/10 bg-slate-950/70 px-4 py-3 shadow-[0_16px_40px_rgba(2,6,23,0.28)] backdrop-blur">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between xl:gap-6">
             <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between xl:flex-1 xl:gap-6">
               <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-[22px] bg-[#0a1020]/90 p-2 shadow-[0_12px_24px_rgba(2,6,23,0.22)] lg:flex-nowrap">
                 <Link
                   href="/projects"
-                  aria-label="Open all projects"
+                  aria-label="Open projects"
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
                 >
                   <span className="grid grid-cols-2 gap-1" aria-hidden="true">
@@ -2047,7 +2047,7 @@ export function BannerWorkspace({ initialProjectId = null }: BannerWorkspaceProp
 
           <section
             ref={previewAreaRef}
-            className="relative z-10 flex min-h-0 min-w-0 items-center overflow-hidden rounded-[34px] border border-white/10 bg-slate-950/70 p-4 shadow-[0_24px_80px_rgba(2,6,23,0.45)] backdrop-blur"
+            className="relative z-10 flex min-h-0 min-w-0 items-center overflow-hidden p-4"
           >
             <div
               ref={previewRef}

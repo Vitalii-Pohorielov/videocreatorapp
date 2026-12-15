@@ -9,7 +9,7 @@ export default async function BannerPage({
   const params = await searchParams;
 
   return (
-    <AuthGate title="Sign in to create banners" description="Google authentication is required before you can open the banner builder.">
+    <AuthGate title="Sign in to create banners" description="Google authentication is required before you can open the banner builder." fullScreen>
       <BannerWorkspace initialProjectId={params.project ?? null} />
     </AuthGate>
   );

@@ -16,8 +16,9 @@ const ExpressVideoGenerationWorkspace = dynamic(
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isFullScreenEditor = pathname === "/editor";
+  const isFullScreenBannerEditor = pathname === "/banner";
   const isExpressVideoGeneration = pathname === "/express-video-generation";
-  const isFullScreenWorkspace = isFullScreenEditor || isExpressVideoGeneration;
+  const isFullScreenWorkspace = isFullScreenEditor || isFullScreenBannerEditor || isExpressVideoGeneration;
   const [hasVisitedExpress, setHasVisitedExpress] = useState(isExpressVideoGeneration);
 
   useEffect(() => {
