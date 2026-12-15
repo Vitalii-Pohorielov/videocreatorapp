@@ -130,7 +130,6 @@ export function StudioPreview({
   const [isExpressCreateModalOpen, setIsExpressCreateModalOpen] = useState(false);
   const hasScene = Boolean(scene);
   const isTransitioning = Boolean(scene && transitionScene && transitionProgress > 0);
-  const shouldRenderPreviewAtFullScale = scene?.type === "announcement-hero" || scene?.type === "split-slogan";
   const playbackProgress = totalDuration > 0 ? Math.min(1, Math.max(0, currentTime / totalDuration)) : 0;
 
   void projectId;
@@ -162,8 +161,8 @@ export function StudioPreview({
   };
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col border-b border-white/10">
-      <div className="border-b border-white/10 px-3 py-3 sm:px-4">
+    <section className="flex min-h-0 flex-1 flex-col">
+      <div className="px-3 py-3 sm:px-4">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between xl:gap-6">
           <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-2 xl:flex xl:flex-[0_1_auto] xl:flex-nowrap xl:gap-3">
             <Link
@@ -332,11 +331,11 @@ export function StudioPreview({
             event.target.value = "";
           }}
         />
-        <div className="flex w-full max-w-6xl flex-col rounded-[20px] border border-white/10 bg-slate-950 shadow-[0_16px_40px_rgba(2,6,23,0.45)] sm:rounded-[28px] xl:h-full">
+        <div className="flex w-full max-w-6xl flex-col bg-slate-950 xl:h-full">
           <div className="flex min-h-[220px] flex-1 items-center justify-center overflow-hidden bg-black sm:min-h-[320px] xl:min-h-0">
             <div className="relative aspect-video w-full max-w-full overflow-hidden bg-black xl:h-full xl:max-h-full">
               {scene ? (
-                <div className={`absolute inset-0 origin-center ${shouldRenderPreviewAtFullScale ? "scale-100" : "scale-[0.94]"}`}>
+                <div className="absolute inset-0 origin-center scale-100">
                   {isTransitioning && transitionScene ? (
                     <>
                       <div className="absolute inset-0" style={getTransitionLayerStyle(scene.transition, "current", transitionProgress)}>
@@ -483,14 +482,14 @@ export function StudioPreview({
             </div>
           </div>
 
-          <div className="mt-2 flex shrink-0 items-center gap-2 px-2 pb-2 sm:gap-3 sm:px-0 sm:pb-0">
+          <div className="mt-2 flex shrink-0 items-center gap-2 px-2 pb-2 sm:gap-3 sm:px-0 sm:pb-2">
             <button
               type="button"
               onClick={onTogglePlayback}
               disabled={!hasScene}
               aria-label={isPlaying ? "Pause" : "Play"}
               title={isPlaying ? "Pause" : "Play"}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-800 p-0 text-white transition hover:bg-slate-700 disabled:opacity-50"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-800 p-0 text-white transition hover:bg-slate-700 disabled:opacity-50"
             >
               {isPlaying ? (
                 <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 fill-current">
@@ -529,7 +528,7 @@ export function StudioPreview({
                     onSeekTime(totalDuration);
                   }
                 }}
-                className="h-2 cursor-pointer overflow-hidden rounded-full bg-slate-700 outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+                className="h-1 cursor-pointer overflow-hidden rounded-full bg-slate-700 outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
               >
                 <div
                   className="h-full origin-left rounded-full bg-sky-400"

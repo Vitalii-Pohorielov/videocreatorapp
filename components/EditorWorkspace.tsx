@@ -50,6 +50,7 @@ function PreviewPlaybackFrame({
   isPlaying,
   hasTransitions,
   transitionSeconds,
+  onPlaybackSceneChange,
   children,
 }: {
   scenes: Scene[];
@@ -57,6 +58,7 @@ function PreviewPlaybackFrame({
   isPlaying: boolean;
   hasTransitions: boolean;
   transitionSeconds: number;
+  onPlaybackSceneChange: (sceneId: string) => void;
   children: (frame: PreviewPlaybackFrameData) => ReactNode;
 }) {
   const currentTime = useSyncExternalStore(subscribeToPreviewPlaybackTime, getPreviewPlaybackTime, getPreviewPlaybackTime);
@@ -91,6 +93,12 @@ function PreviewPlaybackFrame({
     }
     return { scene: scenes[scenes.length - 1] ?? selectedScene, progress: 1, nextScene: null, transitionProgress: 0 };
   }, [currentTime, hasTransitions, isPlaying, scenes, selectedScene, transitionSeconds]);
+
+  useEffect(() => {
+    if (isPlaying && playbackState.scene && playbackState.scene.id !== selectedScene?.id) {
+      onPlaybackSceneChange(playbackState.scene.id);
+    }
+  }, [isPlaying, onPlaybackSceneChange, playbackState.scene, selectedScene?.id]);
 
   return children({ ...playbackState, currentTime });
 }
@@ -853,6 +861,7 @@ export function EditorWorkspace({
               isPlaying={isPlaying}
               hasTransitions={hasAnnouncementTransitions}
               transitionSeconds={exportSettings.transitionSeconds}
+              onPlaybackSceneChange={selectScene}
             >
               {(playbackFrame) => (
                 <StudioPreview

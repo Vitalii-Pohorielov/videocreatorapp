@@ -101,13 +101,10 @@ function SceneCard({ scene, index, active, dragging = false, onSelect, onDelete,
           </button>
         </div>
       </div>
-      <div className="mt-auto flex items-end justify-between gap-1.5">
+      <div className="mt-auto">
         <div>
           <p className="text-[9px] text-slate-500">Scene {index + 1}</p>
           <p className="mt-0.5 text-[10px] text-slate-300">{scene.durationSeconds.toFixed(1)}s</p>
-        </div>
-        <div className="rounded-full border border-white/10 bg-slate-950/70 px-1.5 py-0.5 text-[8px] uppercase tracking-[0.16em] text-slate-400">
-          Ready
         </div>
       </div>
     </div>
@@ -183,7 +180,7 @@ export const SceneTimeline = memo(function SceneTimeline({ track, selectedSceneI
   }, [scenes.length]);
 
   return (
-    <section className="shrink-0 border-t border-white/10 bg-slate-950/90 px-3 py-2 shadow-[0_-12px_32px_rgba(2,6,23,0.35)] sm:px-4 sm:py-1">
+    <section className="shrink-0 bg-slate-950/90 px-3 py-2 shadow-[0_-12px_32px_rgba(2,6,23,0.35)] sm:px-4 sm:py-1">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={handleDragCancel}>
         <SortableContext items={sceneIds} strategy={horizontalListSortingStrategy}>
           <div className="touch-pan-x overflow-x-auto pb-1 [scrollbar-width:thin]">

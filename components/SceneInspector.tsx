@@ -202,7 +202,15 @@ function InspectorSection({ title, description, defaultOpen = false, children }:
           </span>
         </div>
       </button>
-      {isOpen ? <div className="mt-4">{children}</div> : null}
+      <div
+        aria-hidden={!isOpen}
+        inert={!isOpen}
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+      >
+        <div className="overflow-hidden">
+          <div className="pt-4">{children}</div>
+        </div>
+      </div>
     </section>
   );
 }
