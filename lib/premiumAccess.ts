@@ -20,11 +20,12 @@ export async function getCurrentUserPremiumStatus(userId: string) {
   if (existingRequest) return existingRequest;
 
   const supabase = getSupabaseBrowserClient();
-  const request = supabase
+  const query = supabase
     .from(PREMIUM_ACCESS_TABLE)
     .select("is_premium")
     .eq("user_id", userId)
-    .maybeSingle<UserAccessRow>()
+    .maybeSingle<UserAccessRow>();
+  const request = Promise.resolve(query)
     .then(({ data, error }) => {
       if (error) {
         throw new Error(`Premium access check failed: ${error.message}`);
