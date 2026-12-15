@@ -6,6 +6,14 @@ import { fileToStoredUrl } from "@/lib/imageUpload";
 import { cancelVideoExport, exportSlidesToVideo, VideoExportCancelledError, type VideoExportStage } from "@/lib/ffmpeg";
 import { getPremiumAuthorizationHeader } from "@/lib/premiumAccess";
 import { VideoRenderOverlay } from "@/components/VideoRenderOverlay";
+import {
+  clearExpressRenderCheckpoints,
+  loadExpressRenderCheckpoint,
+  loadExpressRenderVideos,
+  saveExpressRenderCheckpoint,
+  saveExpressRenderVideo,
+  type ExpressRenderCheckpoint,
+} from "@/lib/expressRenderCheckpoint";
 import type { ExportSettings, Scene, SceneTrack } from "@/lib/sceneDefinitions";
 import { splitSloganIntoThreeLines } from "@/lib/sloganLines";
 
@@ -46,7 +54,7 @@ type ProjectDraft = {
 
 type ZipEntry = {
   name: string;
-  data: ArrayBuffer;
+  data: Blob;
 };
 
 const crcTable = new Uint32Array(256);
@@ -58,11 +66,20 @@ for (let index = 0; index < 256; index += 1) {
   crcTable[index] = value >>> 0;
 }
 
-function getCrc32(data: Uint8Array) {
+async function getBlobCrc32(blob: Blob) {
   let crc = 0xffffffff;
+  const reader = blob.stream().getReader();
 
-  for (const byte of data) {
-    crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      for (const byte of value) {
+        crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+      }
+    }
+  } finally {
+    reader.releaseLock();
   }
 
   return (crc ^ 0xffffffff) >>> 0;
@@ -97,7 +114,7 @@ function concatUint8Arrays(parts: Uint8Array[]) {
   return combined;
 }
 
-function createZipBlob(entries: ZipEntry[]) {
+async function createZipBlob(entries: ZipEntry[]) {
   const encoder = new TextEncoder();
   const localParts: BlobPart[] = [];
   const centralParts: Uint8Array[] = [];
@@ -106,7 +123,8 @@ function createZipBlob(entries: ZipEntry[]) {
 
   for (const entry of entries) {
     const nameBuffer = encoder.encode(entry.name);
-    const crc32 = getCrc32(new Uint8Array(entry.data));
+    const crc32 = await getBlobCrc32(entry.data);
+    const dataSize = entry.data.size;
 
     const localHeader = new Uint8Array(30);
     writeUInt32LE(localHeader, 0, 0x04034b50);
@@ -116,8 +134,8 @@ function createZipBlob(entries: ZipEntry[]) {
     writeUInt16LE(localHeader, 10, dosTime);
     writeUInt16LE(localHeader, 12, dosDate);
     writeUInt32LE(localHeader, 14, crc32);
-    writeUInt32LE(localHeader, 18, entry.data.byteLength);
-    writeUInt32LE(localHeader, 22, entry.data.byteLength);
+    writeUInt32LE(localHeader, 18, dataSize);
+    writeUInt32LE(localHeader, 22, dataSize);
     writeUInt16LE(localHeader, 26, nameBuffer.length);
     writeUInt16LE(localHeader, 28, 0);
     localParts.push(localHeader, nameBuffer, entry.data);
@@ -131,8 +149,8 @@ function createZipBlob(entries: ZipEntry[]) {
     writeUInt16LE(centralHeader, 12, dosTime);
     writeUInt16LE(centralHeader, 14, dosDate);
     writeUInt32LE(centralHeader, 16, crc32);
-    writeUInt32LE(centralHeader, 20, entry.data.byteLength);
-    writeUInt32LE(centralHeader, 24, entry.data.byteLength);
+    writeUInt32LE(centralHeader, 20, dataSize);
+    writeUInt32LE(centralHeader, 24, dataSize);
     writeUInt16LE(centralHeader, 28, nameBuffer.length);
     writeUInt16LE(centralHeader, 30, 0);
     writeUInt16LE(centralHeader, 32, 0);
@@ -142,7 +160,7 @@ function createZipBlob(entries: ZipEntry[]) {
     writeUInt32LE(centralHeader, 42, offset);
     centralParts.push(centralHeader, nameBuffer);
 
-    offset += localHeader.length + nameBuffer.length + entry.data.byteLength;
+    offset += localHeader.length + nameBuffer.length + dataSize;
   }
 
   const centralDirectory = concatUint8Arrays(centralParts);
@@ -382,6 +400,9 @@ export function ExpressVideoGenerationWorkspace() {
   const [isDraftRestored, setIsDraftRestored] = useState(false);
   const activeScrapesRef = useRef<Set<string>>(new Set());
   const renderAbortControllerRef = useRef<AbortController | null>(null);
+  const renderRecoveryStartedRef = useRef(false);
+  const flushRenderCheckpointRef = useRef<(() => Promise<void>) | null>(null);
+  const handleGenerateRef = useRef<(resume?: { checkpoint: ExpressRenderCheckpoint; files: ZipEntry[] }) => Promise<void>>(async () => undefined);
 
   useEffect(() => {
     try {
@@ -465,6 +486,7 @@ export function ExpressVideoGenerationWorkspace() {
     setUploadingLogoUrl(null);
     activeScrapesRef.current.clear();
     resetDownload();
+    void clearExpressRenderCheckpoints().catch((error) => console.warn("Could not clear Express render checkpoints.", error));
   };
 
   const updatePreparedProject = (url: string, updater: (project: PreparedProject) => PreparedProject) => {
@@ -598,20 +620,23 @@ export function ExpressVideoGenerationWorkspace() {
     }
   };
 
-  const handleGenerate = async () => {
-    if (urls.length === 0) {
+  const handleGenerate = async (resume?: { checkpoint: ExpressRenderCheckpoint; files: ZipEntry[] }) => {
+    const batchProjects = resume?.checkpoint.projects ?? readyProjects;
+    const totalProjects = batchProjects.length;
+
+    if (totalProjects === 0) {
       setStatus("error");
       setStatusMessage("Add at least one website URL.");
       return;
     }
 
-    if (urls.length > MAX_EXPRESS_BATCH_URLS) {
+    if (totalProjects > MAX_EXPRESS_BATCH_URLS) {
       setStatus("error");
       setStatusMessage(`Use ${MAX_EXPRESS_BATCH_URLS} URLs or fewer per batch.`);
       return;
     }
 
-    if (readyProjects.length !== urls.length) {
+    if (!resume && readyProjects.length !== urls.length) {
       setStatus("error");
       setStatusMessage("Wait until every website is prepared.");
       return;
@@ -619,19 +644,66 @@ export function ExpressVideoGenerationWorkspace() {
 
     let activeFileName: string | null = null;
     let activeStage = "starting batch";
+    const jobId = resume?.checkpoint.id ?? crypto.randomUUID();
+    const files: ZipEntry[] = resume?.files ?? [];
+    const usedNames = new Set(files.map((file) => file.name.toLowerCase()));
+    let checkpoint: ExpressRenderCheckpoint = resume?.checkpoint ?? {
+      id: jobId,
+      state: "running",
+      projects: batchProjects,
+      nextProjectIndex: 0,
+      progress: {
+        phase: "queued",
+        current: 0,
+        total: totalProjects,
+        completed: 0,
+        currentUrl: null,
+        currentFileName: null,
+        message: `Queued ${totalProjects} project${totalProjects === 1 ? "" : "s"}.`,
+      },
+      renderStage: "preparing",
+      currentVideoProgress: 0,
+      error: null,
+      updatedAt: Date.now(),
+    };
+    let checkpointQueue = Promise.resolve();
+    let lastProgressCheckpointAt = 0;
+    let checkpointStorageAvailable = true;
+    const persistCheckpoint = (updates: Partial<ExpressRenderCheckpoint> = {}) => {
+      checkpoint = { ...checkpoint, ...updates, updatedAt: Date.now() };
+      if (!checkpointStorageAvailable) return Promise.resolve();
+      const snapshot = checkpoint;
+      checkpointQueue = checkpointQueue
+        .catch(() => undefined)
+        .then(() => saveExpressRenderCheckpoint(snapshot))
+        .catch((error) => {
+          checkpointStorageAvailable = false;
+          console.warn("Could not save Express render progress. The current batch will continue without recovery checkpoints.", error);
+        });
+      return checkpointQueue;
+    };
+    flushRenderCheckpointRef.current = () => persistCheckpoint();
     const abortController = new AbortController();
     renderAbortControllerRef.current = abortController;
 
     try {
       setIsRenderOverlayOpen(true);
       setIsCancellingRender(false);
-      setRenderStage("preparing");
-      setRenderOverlayError(null);
-      resetDownload();
-      const files: ZipEntry[] = [];
-      const usedNames = new Set<string>();
+      setRenderStage(resume?.checkpoint.renderStage ?? "preparing");
+      setRenderOverlayError(resume?.checkpoint.error ?? null);
+      if (!resume) {
+        try {
+          await clearExpressRenderCheckpoints();
+        } catch (error) {
+          checkpointStorageAvailable = false;
+          console.warn("Could not clear previous Express render checkpoints.", error);
+        }
+        await persistCheckpoint();
+        resetDownload();
+      }
 
-      for (const [index, project] of readyProjects.entries()) {
+      for (let index = checkpoint.nextProjectIndex; index < batchProjects.length; index += 1) {
+        const project = batchProjects[index];
         if (abortController.signal.aborted) throw new VideoExportCancelledError();
         const current = index + 1;
         const renderPayload = applyPreparedProjectEdits(project);
@@ -643,11 +715,28 @@ export function ExpressVideoGenerationWorkspace() {
         updateFromProgress({
           phase: "rendering",
           current,
-          total: urls.length,
+          total: totalProjects,
           completed: files.length,
           currentUrl: project.sourceUrl,
           currentFileName: fileName,
           message: `Rendering ${current}/${urls.length}`,
+        });
+
+        await persistCheckpoint({
+          state: "running",
+          nextProjectIndex: index,
+          progress: {
+            phase: "rendering",
+            current,
+            total: totalProjects,
+            completed: files.length,
+            currentUrl: project.sourceUrl,
+            currentFileName: fileName,
+            message: `Rendering ${current}/${totalProjects}`,
+          },
+          renderStage: "preparing",
+          currentVideoProgress: 0,
+          error: null,
         });
 
         activeStage = "preparing logo for browser rendering";
@@ -659,15 +748,38 @@ export function ExpressVideoGenerationWorkspace() {
           browserRenderPayload.exportSettings,
           (renderProgress) => {
             setCurrentVideoProgress(renderProgress);
+            checkpoint.currentVideoProgress = renderProgress;
+            if (Date.now() - lastProgressCheckpointAt >= 1500) {
+              lastProgressCheckpointAt = Date.now();
+              void persistCheckpoint({ currentVideoProgress: renderProgress });
+            }
           },
           browserRenderPayload.projectName,
-          (stage) => setRenderStage(stage === "complete" ? "finalizing" : stage),
+          (stage) => {
+            const nextStage = stage === "complete" ? "finalizing" : stage;
+            setRenderStage(nextStage);
+            void persistCheckpoint({ renderStage: nextStage });
+          },
           abortController.signal,
         );
         try {
           if (abortController.signal.aborted) throw new VideoExportCancelledError();
           activeStage = "adding the rendered video to the ZIP";
-          files.push({ name: fileName, data: await result.blob.arrayBuffer() });
+          if (checkpointStorageAvailable) {
+            try {
+              await saveExpressRenderVideo({
+                key: `${jobId}:${index}`,
+                jobId,
+                projectIndex: index,
+                name: fileName,
+                blob: result.blob,
+              });
+            } catch (error) {
+              checkpointStorageAvailable = false;
+              console.warn("Could not save a rendered video checkpoint. The current batch will continue without recovery checkpoints.", error);
+            }
+          }
+          files.push({ name: fileName, data: result.blob });
           setCurrentVideoProgress(1);
         } finally {
           URL.revokeObjectURL(result.url);
@@ -676,39 +788,81 @@ export function ExpressVideoGenerationWorkspace() {
         updateFromProgress({
           phase: "rendering",
           current,
-          total: urls.length,
+          total: totalProjects,
           completed: files.length,
           currentUrl: project.sourceUrl,
           currentFileName: fileName,
           message: `Done ${files.length}/${urls.length}: ${fileName}`,
         });
+        await persistCheckpoint({
+          nextProjectIndex: index + 1,
+          progress: {
+            phase: "rendering",
+            current,
+            total: totalProjects,
+            completed: files.length,
+            currentUrl: project.sourceUrl,
+            currentFileName: fileName,
+            message: `Done ${files.length}/${totalProjects}: ${fileName}`,
+          },
+          currentVideoProgress: 1,
+          renderStage: "preparing",
+        });
       }
 
       updateFromProgress({
         phase: "zipping",
-        current: urls.length,
-        total: urls.length,
+        current: totalProjects,
+        total: totalProjects,
         completed: files.length,
         currentUrl: null,
         currentFileName: "express-video-generation.zip",
         message: `Preparing ZIP archive with ${files.length} video${files.length === 1 ? "" : "s"}.`,
       });
+      await persistCheckpoint({
+        nextProjectIndex: totalProjects,
+        progress: {
+          phase: "zipping",
+          current: totalProjects,
+          total: totalProjects,
+          completed: files.length,
+          currentUrl: null,
+          currentFileName: "express-video-generation.zip",
+          message: `Preparing ZIP archive with ${files.length} video${files.length === 1 ? "" : "s"}.`,
+        },
+        renderStage: "finalizing",
+      });
 
       if (abortController.signal.aborted) throw new VideoExportCancelledError();
       activeStage = "building the ZIP archive";
       setRenderStage("finalizing");
-      const archiveBlob = createZipBlob(files);
+      const archiveBlob = await createZipBlob(files);
+      await persistCheckpoint({
+        state: "done",
+        progress: {
+          phase: "done",
+          current: totalProjects,
+          total: totalProjects,
+          completed: totalProjects,
+          currentUrl: null,
+          currentFileName: "express-video-generation.zip",
+          message: `Done ${totalProjects}/${totalProjects}. ZIP is ready.`,
+        },
+        renderStage: "complete",
+        currentVideoProgress: 1,
+        archive: archiveBlob,
+      });
       const archiveUrl = URL.createObjectURL(archiveBlob);
       setDownloadHref(archiveUrl);
       setDownloadFileName("express-video-generation.zip");
       updateFromProgress({
         phase: "done",
-        current: urls.length,
-        total: urls.length,
-        completed: urls.length,
+        current: totalProjects,
+        total: totalProjects,
+        completed: totalProjects,
         currentUrl: null,
         currentFileName: "express-video-generation.zip",
-        message: `Done ${urls.length}/${urls.length}. ZIP is ready.`,
+        message: `Done ${totalProjects}/${totalProjects}. ZIP is ready.`,
       });
       setRenderStage("complete");
     } catch (error) {
@@ -722,6 +876,7 @@ export function ExpressVideoGenerationWorkspace() {
           phase: "cancelled",
           message: "Render cancelled.",
         }));
+        await persistCheckpoint({ state: "cancelled", renderStage: "cancelled", error: null });
         return;
       }
 
@@ -739,8 +894,10 @@ export function ExpressVideoGenerationWorkspace() {
         phase: "error",
         message,
       }));
+      await persistCheckpoint({ state: "error", renderStage: "error", error: message });
     } finally {
       renderAbortControllerRef.current = null;
+      flushRenderCheckpointRef.current = null;
       setIsCancellingRender(false);
     }
   };
@@ -753,6 +910,64 @@ export function ExpressVideoGenerationWorkspace() {
     abortController.abort();
     cancelVideoExport();
   };
+
+  handleGenerateRef.current = handleGenerate;
+
+  useEffect(() => {
+    const flushCheckpoint = () => {
+      void flushRenderCheckpointRef.current?.();
+    };
+
+    document.addEventListener("visibilitychange", flushCheckpoint);
+    window.addEventListener("pagehide", flushCheckpoint);
+    return () => {
+      document.removeEventListener("visibilitychange", flushCheckpoint);
+      window.removeEventListener("pagehide", flushCheckpoint);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isDraftRestored || renderRecoveryStartedRef.current) return;
+    renderRecoveryStartedRef.current = true;
+
+    void (async () => {
+      try {
+        const checkpoint = await loadExpressRenderCheckpoint();
+        if (!checkpoint) return;
+
+        if (checkpoint.state === "done" && checkpoint.archive) {
+          setProgress(checkpoint.progress);
+          setStatus("done");
+          setStatusMessage(checkpoint.progress.message);
+          setRenderStage("complete");
+          setDownloadHref(URL.createObjectURL(checkpoint.archive));
+          setDownloadFileName("express-video-generation.zip");
+          setIsRenderOverlayOpen(true);
+          return;
+        }
+
+        if (checkpoint.state !== "running") return;
+
+        const videos = await loadExpressRenderVideos(checkpoint.id);
+        const files: ZipEntry[] = videos
+          .filter((video) => video.projectIndex < checkpoint.nextProjectIndex)
+          .map((video) => ({ name: video.name, data: video.blob }));
+
+        setProgress(checkpoint.progress);
+        setStatus(checkpoint.progress.phase);
+        setStatusMessage(checkpoint.progress.message);
+        setRenderStage(checkpoint.renderStage);
+        setCurrentVideoProgress(checkpoint.currentVideoProgress);
+        setIsRenderOverlayOpen(true);
+        setRenderOverlayError(null);
+        await handleGenerateRef.current({ checkpoint, files });
+      } catch (error) {
+        console.error("[express-video-generation] Could not restore the active render.", error);
+        setStatus("error");
+        setStatusMessage("Could not restore the render checkpoint. Your website list is still available.");
+      }
+    })();
+  }, [isDraftRestored]);
 
   useEffect(() => {
     if (!isDraftRestored) return undefined;
@@ -1009,7 +1224,7 @@ export function ExpressVideoGenerationWorkspace() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleGenerate}
+                  onClick={() => void handleGenerate()}
                   disabled={!canGenerate}
                   className="rounded-lg bg-sky-400 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-sky-300 disabled:cursor-not-allowed disabled:opacity-60"
                 >
