@@ -46,7 +46,7 @@ export function usePremiumStatus() {
       error: null,
     });
 
-    getCurrentUserPremiumStatus()
+    getCurrentUserPremiumStatus(user.id)
       .then((isPremium) => {
         if (!isActive) return;
         setState({

@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 
@@ -12,6 +12,7 @@ import { VideoRenderOverlay } from "@/components/VideoRenderOverlay";
 import { VideoWorkspaceModal } from "@/components/VideoWorkspaceModal";
 import { cancelVideoExport, exportSlidesToVideo, VideoExportCancelledError, type VideoExportStage } from "@/lib/ffmpeg";
 import { prepareRemoteLogoImagesForExport } from "@/lib/browserExportAssets";
+import { getPreviewPlaybackTime, setPreviewPlaybackTime, subscribeToPreviewPlaybackTime } from "@/lib/previewPlaybackClock";
 import { loadProject, saveProject } from "@/lib/projectPersistence";
 import { createFreeInitialSceneTrack, createScene, freePromoSceneTypes, freeStylePresets } from "@/lib/sceneDefinitions";
 import { isAnnouncementScene } from "@/lib/sceneTransitions";
@@ -34,6 +35,65 @@ type WorkspaceSnapshot = {
 
 const PREVIEW_FPS = 24;
 const PREVIEW_FRAME_SECONDS = 1 / PREVIEW_FPS;
+
+type PreviewPlaybackFrameData = {
+  scene: Scene | null;
+  progress: number;
+  nextScene: Scene | null;
+  transitionProgress: number;
+  currentTime: number;
+};
+
+function PreviewPlaybackFrame({
+  scenes,
+  selectedScene,
+  isPlaying,
+  hasTransitions,
+  transitionSeconds,
+  children,
+}: {
+  scenes: Scene[];
+  selectedScene: Scene | null;
+  isPlaying: boolean;
+  hasTransitions: boolean;
+  transitionSeconds: number;
+  children: (frame: PreviewPlaybackFrameData) => ReactNode;
+}) {
+  const currentTime = useSyncExternalStore(subscribeToPreviewPlaybackTime, getPreviewPlaybackTime, getPreviewPlaybackTime);
+  const playbackState = useMemo(() => {
+    if (!isPlaying) return { scene: selectedScene, progress: 1, nextScene: null, transitionProgress: 0 };
+    let elapsed = 0;
+    for (const [index, scene] of scenes.entries()) {
+      const start = elapsed;
+      const stillEnd = elapsed + scene.durationSeconds;
+      const nextScene = scenes[index + 1] ?? null;
+      const canAnimateTransition = hasTransitions && Boolean(nextScene);
+      const transitionEnd = stillEnd + (canAnimateTransition ? transitionSeconds : 0);
+
+      if (currentTime <= stillEnd) {
+        return {
+          scene,
+          progress: scene.durationSeconds > 0 ? Math.min(1, Math.max(0, (currentTime - start) / scene.durationSeconds)) : 1,
+          nextScene: null,
+          transitionProgress: 0,
+        };
+      }
+
+      if (canAnimateTransition && nextScene && currentTime <= transitionEnd) {
+        return {
+          scene,
+          progress: 1,
+          nextScene,
+          transitionProgress: transitionSeconds > 0 ? Math.min(1, Math.max(0, (currentTime - stillEnd) / transitionSeconds)) : 1,
+        };
+      }
+      elapsed = transitionEnd;
+    }
+    return { scene: scenes[scenes.length - 1] ?? selectedScene, progress: 1, nextScene: null, transitionProgress: 0 };
+  }, [currentTime, hasTransitions, isPlaying, scenes, selectedScene, transitionSeconds]);
+
+  return children({ ...playbackState, currentTime });
+}
 
 type ExpressCreateEntry = {
   projectName: string;
@@ -93,7 +153,6 @@ export function EditorWorkspace({
   const [isSceneModalOpen, setIsSceneModalOpen] = useState(false);
   const [isVideoWorkspaceModalOpen, setIsVideoWorkspaceModalOpen] = useState(openVideoTypeModal);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [currentTime, setCurrentTime] = useState(0);
   const [sourceUrl, setSourceUrl] = useState("");
   const [expressCreatePrompt, setExpressCreatePrompt] = useState("");
   const [isGeneratingFromUrl, setIsGeneratingFromUrl] = useState(false);
@@ -150,43 +209,6 @@ export function EditorWorkspace({
     return 0;
   }, [exportSettings.transitionSeconds, hasAnnouncementTransitions, scenes, selectedSceneId]);
 
-  const playbackState = useMemo(() => {
-    if (!isPlaying) return { scene: selectedScene, progress: 1, nextScene: null, transitionProgress: 0 };
-    let elapsed = 0;
-    for (const [index, scene] of scenes.entries()) {
-      const start = elapsed;
-      const stillEnd = elapsed + scene.durationSeconds;
-      const nextScene = scenes[index + 1] ?? null;
-      const canAnimateTransition = hasAnnouncementTransitions && Boolean(nextScene);
-      const transitionEnd = stillEnd + (canAnimateTransition ? exportSettings.transitionSeconds : 0);
-
-      if (currentTime <= stillEnd) {
-        return {
-          scene,
-          progress: scene.durationSeconds > 0 ? Math.min(1, Math.max(0, (currentTime - start) / scene.durationSeconds)) : 1,
-          nextScene: null,
-          transitionProgress: 0,
-        };
-      }
-
-      if (canAnimateTransition && nextScene && currentTime <= transitionEnd) {
-        return {
-          scene,
-          progress: 1,
-          nextScene,
-          transitionProgress:
-            exportSettings.transitionSeconds > 0 ? Math.min(1, Math.max(0, (currentTime - stillEnd) / exportSettings.transitionSeconds)) : 1,
-        };
-      }
-      elapsed = transitionEnd;
-    }
-    return { scene: scenes[scenes.length - 1] ?? selectedScene, progress: 1, nextScene: null, transitionProgress: 0 };
-  }, [currentTime, exportSettings.transitionSeconds, hasAnnouncementTransitions, isPlaying, scenes, selectedScene]);
-
-  useEffect(() => {
-    currentTimeRef.current = currentTime;
-  }, [currentTime]);
-
   useEffect(() => {
     setIsVideoWorkspaceModalOpen(openVideoTypeModal);
   }, [openVideoTypeModal]);
@@ -213,9 +235,7 @@ export function EditorWorkspace({
         accumulatedSeconds = 0;
         currentTimeRef.current = next;
 
-        startTransition(() => {
-          setCurrentTime(next);
-        });
+        setPreviewPlaybackTime(next);
 
         if (next >= totalDuration) {
           setIsPlaying(false);
@@ -259,7 +279,7 @@ export function EditorWorkspace({
     resetProject(initialVideoType);
     setIsPlaying(false);
     currentTimeRef.current = 0;
-    setCurrentTime(0);
+    setPreviewPlaybackTime(0);
     setCloudStatus(initialProjectId ? `Loading project ${initialProjectId}...` : null);
     setIsCloudBusy(Boolean(initialProjectId));
     undoStackRef.current = [];
@@ -433,7 +453,7 @@ export function EditorWorkspace({
             : 0);
       }
       currentTimeRef.current = elapsed;
-      setCurrentTime(elapsed);
+      setPreviewPlaybackTime(elapsed);
     },
     [resetDownload, restoreWorkspaceState],
   );
@@ -528,7 +548,7 @@ export function EditorWorkspace({
       setCloudStatus("Reading website and building scenes...");
       setIsPlaying(false);
       currentTimeRef.current = 0;
-      setCurrentTime(0);
+      setPreviewPlaybackTime(0);
       resetDownload();
       undoStackRef.current = [];
       redoStackRef.current = [];
@@ -635,7 +655,7 @@ export function EditorWorkspace({
     resetDownload();
     setIsPlaying(false);
     currentTimeRef.current = 0;
-    setCurrentTime(0);
+    setPreviewPlaybackTime(0);
     restoreWorkspaceState({
       projectName,
       sceneTrack: nextSceneTrack,
@@ -652,7 +672,7 @@ export function EditorWorkspace({
       if (prev) return false;
       const resumeTime = currentTimeRef.current >= totalDuration ? selectedSceneStartTime : currentTimeRef.current;
       currentTimeRef.current = resumeTime;
-      setCurrentTime(resumeTime);
+      setPreviewPlaybackTime(resumeTime);
       return true;
     });
   }, [selectedScene, selectedSceneStartTime, totalDuration]);
@@ -705,7 +725,7 @@ export function EditorWorkspace({
         elapsed += timelineScene.durationSeconds + (hasAnnouncementTransitions && index < sceneTrack.scenes.length - 1 ? exportSettings.transitionSeconds : 0);
       }
       currentTimeRef.current = elapsed;
-      setCurrentTime(elapsed);
+      setPreviewPlaybackTime(elapsed);
     },
     [exportSettings.transitionSeconds, hasAnnouncementTransitions, sceneTrack.scenes, selectScene],
   );
@@ -728,7 +748,7 @@ export function EditorWorkspace({
 
       if (targetScene) selectScene(targetScene.id);
       currentTimeRef.current = nextTime;
-      setCurrentTime(nextTime);
+      setPreviewPlaybackTime(nextTime);
     },
     [exportSettings.transitionSeconds, hasAnnouncementTransitions, sceneTrack.scenes, selectScene, totalDuration],
   );
@@ -827,51 +847,61 @@ export function EditorWorkspace({
       <div className="flex min-h-0 w-full flex-col xl:h-full">
         <section className="grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="flex min-h-0 flex-col overflow-hidden rounded-[22px] border border-white/10 bg-slate-950/70 shadow-[0_16px_40px_rgba(2,6,23,0.35)] backdrop-blur sm:rounded-3xl">
-            <StudioPreview
-              projectId={projectId}
-              projectName={projectName}
-              isAnnouncementWorkspace={isAnnouncementWorkspace}
-              settings={exportSettings}
-              isPremium={isPremium}
-              scene={playbackState.scene ?? null}
-              backgroundColor={exportSettings.backgroundColor}
-              accentColor={exportSettings.accentColor}
-              textColor={exportSettings.textColor}
-              preset={exportSettings.preset}
-              profile={exportSettings.profile}
-              sceneProgress={playbackState.progress}
-              transitionScene={playbackState.nextScene}
-              transitionProgress={playbackState.transitionProgress}
+            <PreviewPlaybackFrame
+              scenes={scenes}
+              selectedScene={selectedScene}
               isPlaying={isPlaying}
-              currentTime={currentTime}
-              totalDuration={totalDuration}
-              isExporting={isExporting}
-              exportProgress={exportProgress}
-              sourceUrl={sourceUrl}
-              expressCreatePrompt={expressCreatePrompt}
-              isGeneratingFromUrl={isGeneratingFromUrl}
-              cloudStatus={cloudStatus}
-              isCloudBusy={isCloudBusy}
-              isImageUploading={isImageUploading}
-              imageUploadLabel={imageUploadLabel}
-              onProjectNameChange={handleProjectNameChange}
-              onSourceUrlChange={setSourceUrl}
-              onExpressCreatePromptChange={setExpressCreatePrompt}
-              onUpdateSettings={handleExportSettingsUpdate}
-              onGenerateFromUrl={handleGenerateFromUrl}
-              onExpressCreate={handleExpressCreate}
-              onSaveProject={handleSaveProject}
-              onUndo={handleUndo}
-              onRedo={handleRedo}
-              canUndo={canUndo}
-              canRedo={canRedo}
-              onExport={handleExport}
-              onTogglePlayback={togglePlayback}
-              onSeekTime={handlePreviewSeek}
-              onUpdateScene={handlePreviewSceneUpdate}
-              onImageUploadStart={startImageUpload}
-              onImageUploadEnd={finishImageUpload}
-            />
+              hasTransitions={hasAnnouncementTransitions}
+              transitionSeconds={exportSettings.transitionSeconds}
+            >
+              {(playbackFrame) => (
+                <StudioPreview
+                  projectId={projectId}
+                  projectName={projectName}
+                  isAnnouncementWorkspace={isAnnouncementWorkspace}
+                  settings={exportSettings}
+                  isPremium={isPremium}
+                  scene={playbackFrame.scene ?? null}
+                  backgroundColor={exportSettings.backgroundColor}
+                  accentColor={exportSettings.accentColor}
+                  textColor={exportSettings.textColor}
+                  preset={exportSettings.preset}
+                  profile={exportSettings.profile}
+                  sceneProgress={playbackFrame.progress}
+                  transitionScene={playbackFrame.nextScene}
+                  transitionProgress={playbackFrame.transitionProgress}
+                  isPlaying={isPlaying}
+                  currentTime={playbackFrame.currentTime}
+                  totalDuration={totalDuration}
+                  isExporting={isExporting}
+                  exportProgress={exportProgress}
+                  sourceUrl={sourceUrl}
+                  expressCreatePrompt={expressCreatePrompt}
+                  isGeneratingFromUrl={isGeneratingFromUrl}
+                  cloudStatus={cloudStatus}
+                  isCloudBusy={isCloudBusy}
+                  isImageUploading={isImageUploading}
+                  imageUploadLabel={imageUploadLabel}
+                  onProjectNameChange={handleProjectNameChange}
+                  onSourceUrlChange={setSourceUrl}
+                  onExpressCreatePromptChange={setExpressCreatePrompt}
+                  onUpdateSettings={handleExportSettingsUpdate}
+                  onGenerateFromUrl={handleGenerateFromUrl}
+                  onExpressCreate={handleExpressCreate}
+                  onSaveProject={handleSaveProject}
+                  onUndo={handleUndo}
+                  onRedo={handleRedo}
+                  canUndo={canUndo}
+                  canRedo={canRedo}
+                  onExport={handleExport}
+                  onTogglePlayback={togglePlayback}
+                  onSeekTime={handlePreviewSeek}
+                  onUpdateScene={handlePreviewSceneUpdate}
+                  onImageUploadStart={startImageUpload}
+                  onImageUploadEnd={finishImageUpload}
+                />
+              )}
+            </PreviewPlaybackFrame>
             <SceneTimeline
               track={sceneTrack}
               selectedSceneId={selectedScene?.id ?? ""}
