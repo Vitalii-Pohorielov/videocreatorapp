@@ -24,6 +24,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ dataUrl });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not prepare the logo for browser rendering.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const upstreamStatus = message.match(/Image request failed with status (\d{3})\./)?.[1];
+    const status = upstreamStatus ? (Number(upstreamStatus) === 429 ? 429 : 502) : 400;
+    return NextResponse.json({ error: message }, { status });
   }
 }

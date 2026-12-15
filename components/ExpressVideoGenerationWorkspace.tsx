@@ -306,7 +306,14 @@ async function prepareBrowserRenderPayload(
       body: JSON.stringify({ url, referer: refererUrl }),
       signal,
     });
-    if (!response.ok) throw new Error(await readRenderError(response));
+    if (!response.ok) {
+      const message = await readRenderError(response);
+      // A remote logo is an optional asset. A host rate limit or hotlink block
+      // should not prevent the rest of the video from rendering.
+      console.warn(`[express-video-generation] Could not prepare logo image for ${payload.projectName}; rendering without it.`, message);
+      embeddedLogos.set(url, "");
+      continue;
+    }
 
     const result = (await response.json()) as { dataUrl?: string; error?: string };
     if (!result.dataUrl?.startsWith("data:image/")) {
@@ -322,7 +329,7 @@ async function prepareBrowserRenderPayload(
       if (!sourceUrl || sourceUrl.startsWith("data:")) return scene;
       const normalizedUrl = new URL(sourceUrl, refererUrl).toString();
       const dataUrl = embeddedLogos.get(normalizedUrl);
-      return dataUrl ? { ...scene, logoImageUrl: dataUrl } : scene;
+      return { ...scene, logoImageUrl: dataUrl ?? "" };
     }),
   };
 }

@@ -57,6 +57,8 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not prepare that website.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const upstreamStatus = message.match(/(?:Could not load website:|OpenAI request failed:)\s*(\d{3})/)?.[1];
+    const status = upstreamStatus ? (Number(upstreamStatus) === 429 ? 429 : 502) : 400;
+    return NextResponse.json({ error: message }, { status });
   }
 }

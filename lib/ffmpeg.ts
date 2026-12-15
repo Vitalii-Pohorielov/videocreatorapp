@@ -40,7 +40,9 @@ export function cancelVideoExport() {
   progressHandlerAttached = false;
   ffmpegLoadPromise = null;
   latestProgressCallback = undefined;
-  cleanupRenderSurface();
+  // The active export owns the React root and releases it in its finally block.
+  // Unmounting it here can race with a frame currently calling root.render(),
+  // which React reports as error #409 (update of an unmounted root).
 }
 let reactRendererPromise:
   | Promise<{
