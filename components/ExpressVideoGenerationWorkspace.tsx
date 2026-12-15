@@ -16,11 +16,9 @@ import {
 import type { ExportSettings, Scene, SceneTrack } from "@/lib/sceneDefinitions";
 import { splitSloganIntoThreeLines } from "@/lib/sloganLines";
 
-// Keep in sync with MAX_EXPRESS_BATCH_URLS in lib/expressVideoBatch.ts.
-// Defined locally because that module imports server-only dependencies
-// (fs, @remotion/renderer) that cannot be bundled into a client component.
-const MAX_EXPRESS_BATCH_URLS = 15;
-const EXPRESS_DRAFT_STORAGE_KEY = "express-video-generation:draft:v1";
+// Keep the Express limit in sync with lib/expressVideoBatch.ts.
+const EXPRESS_MAX_BATCH_URLS = 15;
+const BATCH_STUDIO_MAX_BATCH_URLS = 20;
 
 type BatchStatus = "idle" | "queued" | "scraping" | "rendering" | "zipping" | "done" | "error" | "cancelled";
 type ProjectStatus = "queued" | "scraping" | "ready" | "error";
@@ -374,12 +372,20 @@ function parseUrlLines(value: string) {
     });
 }
 
-export function ExpressVideoGenerationWorkspace() {
+type ExpressWorkspaceMode = "express" | "batch-studio";
+
+export function ExpressVideoGenerationWorkspace({ mode = "express" }: { mode?: ExpressWorkspaceMode } = {}) {
+  const isBatchStudio = mode === "batch-studio";
+  const maxBatchUrls = isBatchStudio ? BATCH_STUDIO_MAX_BATCH_URLS : EXPRESS_MAX_BATCH_URLS;
+  const draftStorageKey = isBatchStudio ? "batch-studio:draft:v1" : "express-video-generation:draft:v1";
+  const checkpointScope = isBatchStudio ? "batch-studio" : "express-video-generation";
+  const zipFileName = isBatchStudio ? "batch-studio.zip" : "express-video-generation.zip";
+  const pageTitle = isBatchStudio ? "Batch Studio" : "Express Video Generation";
   const [urlInput, setUrlInput] = useState("");
   const [status, setStatus] = useState<BatchStatus>("idle");
   const [statusMessage, setStatusMessage] = useState("Waiting for URLs");
   const [downloadHref, setDownloadHref] = useState<string | null>(null);
-  const [downloadFileName, setDownloadFileName] = useState("express-video-generation.zip");
+  const [downloadFileName, setDownloadFileName] = useState(zipFileName);
   const [currentVideoProgress, setCurrentVideoProgress] = useState(0);
   const [isCancellingRender, setIsCancellingRender] = useState(false);
   const [progress, setProgress] = useState<BatchProgress>({
@@ -402,7 +408,7 @@ export function ExpressVideoGenerationWorkspace() {
 
   useEffect(() => {
     try {
-      const savedDraft = window.localStorage.getItem(EXPRESS_DRAFT_STORAGE_KEY);
+      const savedDraft = window.localStorage.getItem(draftStorageKey);
       if (savedDraft) {
         const parsed = JSON.parse(savedDraft) as { urlInput?: unknown; projectDrafts?: unknown };
         if (typeof parsed.urlInput === "string") setUrlInput(parsed.urlInput);
@@ -418,20 +424,20 @@ export function ExpressVideoGenerationWorkspace() {
         }
       }
     } catch (error) {
-      console.warn("Could not restore Express Video Generation draft.", error);
+      console.warn(`Could not restore ${pageTitle} draft.`, error);
     } finally {
       setIsDraftRestored(true);
     }
-  }, []);
+  }, [draftStorageKey, pageTitle]);
 
   useEffect(() => {
     if (!isDraftRestored) return;
     try {
-      window.localStorage.setItem(EXPRESS_DRAFT_STORAGE_KEY, JSON.stringify({ urlInput, projectDrafts }));
+      window.localStorage.setItem(draftStorageKey, JSON.stringify({ urlInput, projectDrafts }));
     } catch (error) {
-      console.warn("Could not save Express Video Generation draft.", error);
+      console.warn(`Could not save ${pageTitle} draft.`, error);
     }
-  }, [isDraftRestored, projectDrafts, urlInput]);
+  }, [draftStorageKey, isDraftRestored, pageTitle, projectDrafts, urlInput]);
 
   const urls = useMemo(() => parseUrlLines(urlInput), [urlInput]);
   const orderedDrafts = useMemo(() => urls.map((url) => projectDrafts[url]).filter((draft): draft is ProjectDraft => Boolean(draft)), [projectDrafts, urls]);
@@ -448,7 +454,7 @@ export function ExpressVideoGenerationWorkspace() {
     !hasPendingPreparation &&
     !hasPreparationError &&
     urls.length >= 1 &&
-    urls.length <= MAX_EXPRESS_BATCH_URLS &&
+    urls.length <= maxBatchUrls &&
     readyProjects.length === urls.length;
 
   const resetDownload = () => {
@@ -456,7 +462,7 @@ export function ExpressVideoGenerationWorkspace() {
       if (currentHref) URL.revokeObjectURL(currentHref);
       return null;
     });
-    setDownloadFileName("express-video-generation.zip");
+    setDownloadFileName(zipFileName);
   };
 
   const updateFromProgress = (nextProgress: BatchProgress) => {
@@ -482,7 +488,7 @@ export function ExpressVideoGenerationWorkspace() {
     setUploadingLogoUrl(null);
     activeScrapesRef.current.clear();
     resetDownload();
-    void clearExpressRenderCheckpoints().catch((error) => console.warn("Could not clear Express render checkpoints.", error));
+    void clearExpressRenderCheckpoints(checkpointScope).catch((error) => console.warn(`Could not clear ${pageTitle} render checkpoints.`, error));
   };
 
   const updatePreparedProject = (url: string, updater: (project: PreparedProject) => PreparedProject) => {
@@ -626,9 +632,9 @@ export function ExpressVideoGenerationWorkspace() {
       return;
     }
 
-    if (totalProjects > MAX_EXPRESS_BATCH_URLS) {
+    if (totalProjects > maxBatchUrls) {
       setStatus("error");
-      setStatusMessage(`Use ${MAX_EXPRESS_BATCH_URLS} URLs or fewer per batch.`);
+      setStatusMessage(`Use ${maxBatchUrls} URLs or fewer per batch.`);
       return;
     }
 
@@ -645,6 +651,7 @@ export function ExpressVideoGenerationWorkspace() {
     const usedNames = new Set(files.map((file) => file.name.toLowerCase()));
     let checkpoint: ExpressRenderCheckpoint = resume?.checkpoint ?? {
       id: jobId,
+      scope: checkpointScope,
       state: "running",
       projects: batchProjects,
       nextProjectIndex: 0,
@@ -686,7 +693,7 @@ export function ExpressVideoGenerationWorkspace() {
       setIsCancellingRender(false);
       if (!resume) {
         try {
-          await clearExpressRenderCheckpoints();
+          await clearExpressRenderCheckpoints(checkpointScope);
         } catch (error) {
           checkpointStorageAvailable = false;
           console.warn("Could not clear previous Express render checkpoints.", error);
@@ -807,7 +814,7 @@ export function ExpressVideoGenerationWorkspace() {
         total: totalProjects,
         completed: files.length,
         currentUrl: null,
-        currentFileName: "express-video-generation.zip",
+        currentFileName: zipFileName,
         message: `Preparing ZIP archive with ${files.length} video${files.length === 1 ? "" : "s"}.`,
       });
       await persistCheckpoint({
@@ -818,7 +825,7 @@ export function ExpressVideoGenerationWorkspace() {
           total: totalProjects,
           completed: files.length,
           currentUrl: null,
-          currentFileName: "express-video-generation.zip",
+          currentFileName: zipFileName,
           message: `Preparing ZIP archive with ${files.length} video${files.length === 1 ? "" : "s"}.`,
         },
         renderStage: "finalizing",
@@ -835,7 +842,7 @@ export function ExpressVideoGenerationWorkspace() {
           total: totalProjects,
           completed: totalProjects,
           currentUrl: null,
-          currentFileName: "express-video-generation.zip",
+        currentFileName: zipFileName,
           message: `Done ${totalProjects}/${totalProjects}. ZIP is ready.`,
         },
         renderStage: "complete",
@@ -844,14 +851,14 @@ export function ExpressVideoGenerationWorkspace() {
       });
       const archiveUrl = URL.createObjectURL(archiveBlob);
       setDownloadHref(archiveUrl);
-      setDownloadFileName("express-video-generation.zip");
+      setDownloadFileName(zipFileName);
       updateFromProgress({
         phase: "done",
         current: totalProjects,
         total: totalProjects,
         completed: totalProjects,
         currentUrl: null,
-        currentFileName: "express-video-generation.zip",
+        currentFileName: zipFileName,
         message: `Done ${totalProjects}/${totalProjects}. ZIP is ready.`,
       });
     } catch (error) {
@@ -917,7 +924,7 @@ export function ExpressVideoGenerationWorkspace() {
 
     void (async () => {
       try {
-        const checkpoint = await loadExpressRenderCheckpoint();
+        const checkpoint = await loadExpressRenderCheckpoint(checkpointScope);
         if (!checkpoint) return;
 
         if (checkpoint.state === "done" && checkpoint.archive) {
@@ -925,7 +932,7 @@ export function ExpressVideoGenerationWorkspace() {
           setStatus("done");
           setStatusMessage(checkpoint.progress.message);
           setDownloadHref(URL.createObjectURL(checkpoint.archive));
-          setDownloadFileName("express-video-generation.zip");
+          setDownloadFileName(zipFileName);
           return;
         }
 
@@ -947,7 +954,7 @@ export function ExpressVideoGenerationWorkspace() {
         setStatusMessage("Could not restore the render checkpoint. Your website list is still available.");
       }
     })();
-  }, [isDraftRestored]);
+  }, [checkpointScope, isDraftRestored, zipFileName]);
 
   useEffect(() => {
     if (!isDraftRestored) return undefined;
@@ -971,7 +978,7 @@ export function ExpressVideoGenerationWorkspace() {
       return nextDrafts;
     });
 
-    if (urls.length === 0 || urls.length > MAX_EXPRESS_BATCH_URLS) return undefined;
+    if (urls.length === 0 || urls.length > maxBatchUrls) return undefined;
 
     const timer = window.setTimeout(() => {
       for (const url of urls) {
@@ -1021,9 +1028,11 @@ export function ExpressVideoGenerationWorkspace() {
       <section className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-2">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sky-300">Batch workspace</p>
-          <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Express Video Generation</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">{pageTitle}</h1>
           <p className="max-w-2xl text-sm leading-6 text-slate-400">
-            Paste 5-{MAX_EXPRESS_BATCH_URLS} website URLs, generate videos, and download the finished MP4 files as one ZIP archive.
+            {isBatchStudio
+              ? `Add up to ${maxBatchUrls} website URLs. Each site is analyzed and its video is rendered in sequence, then all MP4 files are packed into one ZIP archive.`
+              : `Paste website URLs, generate videos, and download the finished MP4 files as one ZIP archive.`}
           </p>
         </div>
 
@@ -1035,7 +1044,7 @@ export function ExpressVideoGenerationWorkspace() {
                 <p className="mt-1 text-sm text-slate-400">Add one URL per line. Videos are rendered sequentially.</p>
               </div>
               <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-200">
-                {urls.length}/{MAX_EXPRESS_BATCH_URLS} URLs
+                {urls.length}/{maxBatchUrls} URLs
               </span>
             </div>
 
@@ -1188,10 +1197,10 @@ export function ExpressVideoGenerationWorkspace() {
             </p>
 
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className={urls.length > MAX_EXPRESS_BATCH_URLS ? "text-xs text-rose-300" : "text-xs text-slate-500"}>
-                {urls.length > MAX_EXPRESS_BATCH_URLS
-                  ? `Too many URLs. Keep the batch to ${MAX_EXPRESS_BATCH_URLS} or fewer.`
-                  : `Limit: ${MAX_EXPRESS_BATCH_URLS} URLs per batch.`}
+              <p className={urls.length > maxBatchUrls ? "text-xs text-rose-300" : "text-xs text-slate-500"}>
+                {urls.length > maxBatchUrls
+                  ? `Too many URLs. Keep the batch to ${maxBatchUrls} or fewer.`
+                  : `Limit: ${maxBatchUrls} URLs per batch.`}
               </p>
               <div className="flex gap-2">
                 <button
