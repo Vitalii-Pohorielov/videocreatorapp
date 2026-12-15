@@ -1,19 +1,40 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
+import { AuthGate } from "@/components/AuthGate";
 import { AppFooter } from "@/components/AppFooter";
 import { AppHeader } from "@/components/AppHeader";
+import { ExpressVideoGenerationWorkspace } from "@/components/ExpressVideoGenerationWorkspace";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isFullScreenEditor = pathname === "/editor";
+  const isExpressVideoGeneration = pathname === "/express-video-generation";
+  const [hasVisitedExpress, setHasVisitedExpress] = useState(isExpressVideoGeneration);
+
+  useEffect(() => {
+    if (isExpressVideoGeneration) setHasVisitedExpress(true);
+  }, [isExpressVideoGeneration]);
 
   return (
     <>
       {isFullScreenEditor ? null : <AppHeader />}
-      <div className="min-h-0 flex-1">{children}</div>
+      <div className="min-h-0 flex-1">{isExpressVideoGeneration ? null : children}</div>
+      {hasVisitedExpress ? (
+        <div className={isExpressVideoGeneration ? "min-h-0 flex-1" : "hidden"}>
+          <AuthGate
+            requirePremium
+            title="Sign in to use Express Render"
+            description="Google authentication is required to access Express Render."
+            premiumTitle="Express Render is a Premium feature"
+            premiumDescription="Upgrade your account to generate videos with Express Render."
+          >
+            <ExpressVideoGenerationWorkspace />
+          </AuthGate>
+        </div>
+      ) : null}
       {isFullScreenEditor ? null : <AppFooter />}
     </>
   );
