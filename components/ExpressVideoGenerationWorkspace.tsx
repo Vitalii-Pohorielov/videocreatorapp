@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 
 import { fileToStoredUrl } from "@/lib/imageUpload";
 import { cancelVideoExport, exportSlidesToVideo, VideoExportCancelledError } from "@/lib/ffmpeg";
@@ -1017,18 +1018,38 @@ export function ExpressVideoGenerationWorkspace() {
                   : "Idle";
 
   return (
-    <main className="min-h-[calc(100vh-140px)] bg-slate-950 text-slate-100">
-      <section className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-2">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-sky-300">Batch workspace</p>
-          <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Express Video Generation</h1>
-          <p className="max-w-2xl text-sm leading-6 text-slate-400">
-            Paste 5-{MAX_EXPRESS_BATCH_URLS} website URLs, generate videos, and download the finished MP4 files as one ZIP archive.
-          </p>
+    <main className="min-h-[100dvh] overflow-x-hidden bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.14),transparent_26%),linear-gradient(180deg,#060b16_0%,#0b1220_42%,#0f172a_100%)] px-3 py-3 text-slate-100 sm:px-4 sm:py-4 xl:h-[100dvh] xl:overflow-hidden">
+      <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-col xl:h-full">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[22px] border border-white/10 bg-slate-950/70 shadow-[0_16px_40px_rgba(2,6,23,0.35)] backdrop-blur sm:rounded-3xl">
+      <header className="shrink-0 border-b border-white/10">
+        <div className="flex min-h-[72px] items-center gap-3 px-4 py-3 sm:px-6">
+          <Link
+            href="/projects"
+            aria-label="Open personal account"
+            title="Open personal account"
+            className="shrink-0 rounded-2xl border border-white/10 bg-white/[0.04] p-2.5 text-slate-200 transition hover:bg-white/[0.08]"
+          >
+            <span className="grid grid-cols-2 gap-1" aria-hidden="true">
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-current" />
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-current" />
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-current" />
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-current" />
+            </span>
+          </Link>
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-sky-300">Batch workspace</p>
+            <h1 className="truncate text-xl font-semibold tracking-tight text-white sm:text-2xl">Express Video Generation</h1>
+          </div>
         </div>
+      </header>
 
+      <div className="min-h-0 flex-1 overflow-y-auto">
+      <section className="mx-auto flex w-full flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+        <p className="max-w-2xl text-sm leading-6 text-slate-400">
+          Paste 5-{MAX_EXPRESS_BATCH_URLS} website URLs, generate videos, and download the finished MP4 files as one ZIP archive.
+        </p>
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <section className="rounded-lg border border-white/10 bg-white/[0.04] p-4 shadow-2xl shadow-slate-950/30">
+          <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-4 shadow-2xl shadow-slate-950/30 sm:p-5">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="text-base font-semibold text-white">Source URLs</h2>
@@ -1044,12 +1065,12 @@ export function ExpressVideoGenerationWorkspace() {
               onChange={(event) => setUrlInput(event.target.value)}
               rows={12}
               disabled={isRunning}
-              className="mt-4 w-full resize-y rounded-lg border border-white/10 bg-slate-950/80 px-4 py-3 font-mono text-sm leading-6 text-white outline-none transition placeholder:text-slate-600 focus:border-sky-400 disabled:cursor-not-allowed disabled:opacity-70"
+              className="mt-4 w-full resize-y rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 font-mono text-sm leading-6 text-white outline-none transition placeholder:text-slate-600 focus:border-sky-400 disabled:cursor-not-allowed disabled:opacity-70"
               placeholder={`https://example.com\nhttps://startup.example\nhttps://product.example`}
             />
 
             {urls.length > 0 ? (
-              <div className="mt-3 space-y-2 rounded-lg border border-white/10 bg-slate-950/55 p-3">
+              <div className="mt-3 space-y-2 rounded-2xl border border-white/10 bg-slate-950/55 p-3">
                 {urls.map((url, index) => {
                   const draft = projectDrafts[url];
                   const project = draft?.project;
@@ -1073,7 +1094,7 @@ export function ExpressVideoGenerationWorkspace() {
                     <details
                       key={`${url}-${index}`}
                       open={draft?.status === "error" || isPreparing || isCurrentRender}
-                      className={`rounded-lg border transition ${
+                      className={`rounded-2xl border transition ${
                         isCompleted
                           ? "border-emerald-400/25 bg-emerald-400/10"
                           : draft?.status === "error"
@@ -1098,7 +1119,7 @@ export function ExpressVideoGenerationWorkspace() {
                         >
                           {isCompleted || draft?.status === "ready" ? "\u2713" : index + 1}
                         </span>
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-white/10 bg-slate-950/80 text-sm font-semibold text-slate-300">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-slate-950/80 text-sm font-semibold text-slate-300">
                           {project?.logoImageUrl ? (
                             <img src={project.logoImageUrl} alt={`${project.projectName || "Project"} logo`} className="h-full w-full object-contain" />
                           ) : (
@@ -1120,7 +1141,7 @@ export function ExpressVideoGenerationWorkspace() {
                               type="button"
                               onClick={() => prepareUrl(url)}
                               disabled={activeScrapesRef.current.has(url)}
-                              className="rounded-lg border border-rose-300/25 bg-rose-300/10 px-3 py-2 text-xs font-semibold text-rose-100 transition hover:bg-rose-300/15 disabled:cursor-not-allowed disabled:opacity-60"
+                              className="rounded-xl border border-rose-300/25 bg-rose-300/10 px-3 py-2 text-xs font-semibold text-rose-100 transition hover:bg-rose-300/15 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                               Retry
                             </button>
@@ -1133,7 +1154,7 @@ export function ExpressVideoGenerationWorkspace() {
                                 value={project.projectName}
                                 onChange={(event) => updateProjectName(url, event.target.value)}
                                 disabled={isRunning}
-                                className="mt-2 w-full rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none transition focus:border-sky-400 disabled:cursor-not-allowed disabled:opacity-70"
+                                className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none transition focus:border-sky-400 disabled:cursor-not-allowed disabled:opacity-70"
                               />
                             </label>
                             <label className="block">
@@ -1143,7 +1164,7 @@ export function ExpressVideoGenerationWorkspace() {
                                 onChange={(event) => updateProjectSlogan(url, event.target.value)}
                                 disabled={isRunning}
                                 placeholder="Short slogan shown in the video"
-                                className="mt-2 w-full rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-sky-400 disabled:cursor-not-allowed disabled:opacity-70"
+                                className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-sky-400 disabled:cursor-not-allowed disabled:opacity-70"
                               />
                             </label>
                             <label className="block">
@@ -1153,10 +1174,10 @@ export function ExpressVideoGenerationWorkspace() {
                                 onChange={(event) => updateProjectLogo(url, event.target.value)}
                                 disabled={isRunning}
                                 placeholder="https://..."
-                                className="mt-2 w-full rounded-lg border border-white/10 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-sky-400 disabled:cursor-not-allowed disabled:opacity-70"
+                                className="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none transition placeholder:text-slate-600 focus:border-sky-400 disabled:cursor-not-allowed disabled:opacity-70"
                               />
                             </label>
-                            <label className="inline-flex cursor-pointer items-center justify-center self-end rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/[0.08]">
+                            <label className="inline-flex cursor-pointer items-center justify-center self-end rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/[0.08]">
                               {uploadingLogoUrl === url ? "Uploading..." : "Upload logo"}
                               <input
                                 type="file"
@@ -1198,7 +1219,7 @@ export function ExpressVideoGenerationWorkspace() {
                   type="button"
                   onClick={handleClear}
                   disabled={isRunning}
-                  className="rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Clear
                 </button>
@@ -1206,7 +1227,7 @@ export function ExpressVideoGenerationWorkspace() {
                   type="button"
                   onClick={() => void handleGenerate()}
                   disabled={!canGenerate}
-                  className="rounded-lg bg-sky-400 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-sky-300 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="rounded-xl bg-sky-400 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-sky-300 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {isRunning ? "Generating..." : hasPendingPreparation ? "Preparing..." : "Generate Videos"}
                 </button>
@@ -1214,22 +1235,22 @@ export function ExpressVideoGenerationWorkspace() {
             </div>
           </section>
 
-          <aside className="rounded-lg border border-white/10 bg-white/[0.04] p-4">
+          <aside className="rounded-3xl border border-white/10 bg-white/[0.04] p-4 sm:p-5">
             <h2 className="text-base font-semibold text-white">Batch Status</h2>
             <div className="mt-4 space-y-3">
-              <div className="rounded-lg border border-white/10 bg-slate-950/60 p-3">
+              <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3">
                 <p className="text-xs uppercase tracking-[0.16em] text-slate-500">Step</p>
                 <p className={status === "error" ? "mt-1 text-sm font-medium text-rose-200" : "mt-1 text-sm font-medium text-slate-200"}>
                   {phaseLabel}
                 </p>
               </div>
-              <div className="rounded-lg border border-white/10 bg-slate-950/60 p-3">
+              <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3">
                 <p className="text-xs uppercase tracking-[0.16em] text-slate-500">Counter</p>
                 <p className="mt-1 text-sm font-medium text-slate-200">
                   {progress.total > 0 ? `${progress.completed}/${progress.total} videos done` : "0/0 videos done"}
                 </p>
               </div>
-              <div className="rounded-lg border border-white/10 bg-slate-950/60 p-3">
+              <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3">
                 <p className="text-xs uppercase tracking-[0.16em] text-slate-500">Current</p>
                 <p className={status === "error" ? "mt-1 break-words text-sm font-medium text-rose-200" : "mt-1 break-words text-sm font-medium text-slate-200"}>
                   {statusMessage}
@@ -1254,13 +1275,13 @@ export function ExpressVideoGenerationWorkspace() {
                     type="button"
                     onClick={handleCancelRender}
                     disabled={isCancellingRender}
-                    className="mt-3 rounded-lg border border-rose-300/25 bg-rose-400/10 px-3 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-400/15 disabled:cursor-wait disabled:opacity-60"
+                    className="mt-3 rounded-xl border border-rose-300/25 bg-rose-400/10 px-3 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-400/15 disabled:cursor-wait disabled:opacity-60"
                   >
                     {isCancellingRender ? "Cancelling render..." : "Cancel render"}
                   </button>
                 ) : null}
               </div>
-              <div className="rounded-lg border border-white/10 bg-slate-950/60 p-3">
+              <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-3">
                 <p className="text-xs uppercase tracking-[0.16em] text-slate-500">Progress</p>
                 <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
                   <div
@@ -1274,7 +1295,7 @@ export function ExpressVideoGenerationWorkspace() {
                 <a
                   href={downloadHref}
                   download={downloadFileName}
-                  className="block w-full rounded-lg border border-white/30 bg-white px-4 py-2 text-center text-sm font-medium text-slate-950 transition hover:bg-slate-100"
+                  className="block w-full rounded-xl border border-white/30 bg-white px-4 py-2 text-center text-sm font-medium text-slate-950 transition hover:bg-slate-100"
                 >
                   Download ZIP
                 </a>
@@ -1282,7 +1303,7 @@ export function ExpressVideoGenerationWorkspace() {
                 <button
                   type="button"
                   disabled
-                  className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-500 disabled:cursor-not-allowed"
+                  className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-slate-500 disabled:cursor-not-allowed"
                 >
                   Download ZIP
                 </button>
@@ -1291,6 +1312,9 @@ export function ExpressVideoGenerationWorkspace() {
           </aside>
         </div>
       </section>
+      </div>
+        </div>
+      </div>
     </main>
   );
 }

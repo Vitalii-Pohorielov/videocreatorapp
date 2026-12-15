@@ -17,6 +17,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isFullScreenEditor = pathname === "/editor";
   const isExpressVideoGeneration = pathname === "/express-video-generation";
+  const isFullScreenWorkspace = isFullScreenEditor || isExpressVideoGeneration;
   const [hasVisitedExpress, setHasVisitedExpress] = useState(isExpressVideoGeneration);
 
   useEffect(() => {
@@ -25,7 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      {isFullScreenEditor ? null : <AppHeader />}
+      {isFullScreenWorkspace ? null : <AppHeader />}
       <div className="min-h-0 flex-1">{isExpressVideoGeneration ? null : children}</div>
       {hasVisitedExpress ? (
         <div className={isExpressVideoGeneration ? "min-h-0 flex-1" : "hidden"}>
@@ -35,12 +36,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             description="Google authentication is required to access Express Render."
             premiumTitle="Express Render is a Premium feature"
             premiumDescription="Upgrade your account to generate videos with Express Render."
+            fullScreen
           >
             <ExpressVideoGenerationWorkspace />
           </AuthGate>
         </div>
       ) : null}
-      {isFullScreenEditor ? null : <AppFooter />}
+      {isFullScreenWorkspace ? null : <AppFooter />}
     </>
   );
 }
