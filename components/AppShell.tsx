@@ -38,7 +38,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
       {isFullScreenWorkspace ? null : <AppHeader />}
-      <div className="min-h-0 flex-1">{isExpressVideoGeneration || isBatchRender ? null : children}</div>
+      {isExpressVideoGeneration || isBatchRender ? null : <div className="min-h-0 flex-1">{children}</div>}
       {hasVisitedExpress ? (
         <div className={isExpressVideoGeneration ? "min-h-0 flex-1" : "hidden"}>
           <AuthGate

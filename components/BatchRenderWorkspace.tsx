@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 
 import { createBrowserZip } from "@/lib/browserZip";
 import { exportSlidesToVideo, type VideoExportStage } from "@/lib/ffmpeg";
@@ -210,6 +211,17 @@ export function BatchRenderWorkspace() {
     analysisAbortRef.current?.abort();
     for (const href of activeObjectUrlsRef.current) URL.revokeObjectURL(href);
     activeObjectUrlsRef.current.clear();
+  }, []);
+
+  useEffect(() => {
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    const previousBodyOverflow = document.body.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.body.style.overflow = previousBodyOverflow;
+    };
   }, []);
 
   const { urls, invalid } = useMemo(() => parseUrls(input), [input]);
@@ -447,19 +459,35 @@ export function BatchRenderWorkspace() {
   };
 
   return (
-    <main className="min-h-[100dvh] bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.14),transparent_26%),linear-gradient(180deg,#060b16_0%,#0b1220_42%,#0f172a_100%)] px-3 py-5 text-slate-100 sm:px-5 lg:px-8">
-      <div className="mx-auto max-w-7xl">
-        <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-sky-300">Independent batch workflow</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white sm:text-4xl">Batch Render</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Analyze up to 10 websites, inspect the generated brand material, and render a short video for each one.</p>
+    <main className="h-[100dvh] overflow-hidden bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.14),transparent_26%),linear-gradient(180deg,#060b16_0%,#0b1220_42%,#0f172a_100%)] px-3 py-3 text-slate-100 sm:px-4 sm:py-4">
+      <div className="mx-auto flex h-full min-h-0 w-full max-w-[1600px] flex-col">
+        <header className="mb-4 flex min-h-[72px] shrink-0 flex-wrap items-center gap-2 rounded-[22px] border border-white/10 bg-slate-950/70 px-3 py-3 shadow-[0_16px_40px_rgba(2,6,23,0.35)] backdrop-blur sm:gap-3 sm:rounded-3xl sm:px-4">
+          <Link
+            href="/projects"
+            aria-label="Back to projects"
+            title="Back to projects"
+            className="shrink-0 rounded-xl border border-white/10 bg-white/[0.04] p-2.5 text-slate-200 transition hover:bg-white/[0.08] sm:rounded-2xl"
+          >
+            <span className="grid grid-cols-2 gap-1" aria-hidden="true">
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-current" />
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-current" />
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-current" />
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-current" />
+            </span>
+          </Link>
+          <div className="min-w-0 flex-1">
+            <div className="inline-flex min-h-10 items-center rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-sm font-medium text-white">Batch Render</div>
           </div>
-          {zipHref ? <a href={zipHref} download="batch-render-videos.zip" className="rounded-xl bg-emerald-300 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-emerald-200">Download all videos</a> : null}
+          <div className="hidden min-w-0 flex-1 justify-center text-xs text-slate-500 sm:flex">{isBusy ? message : "Up to 10 websites · automatic analysis"}</div>
+          {zipHref ? (
+            <a href={zipHref} download="batch-render-videos.zip" className="inline-flex h-10 w-full shrink-0 items-center justify-center rounded-xl bg-sky-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-sky-300 sm:w-[136px]">Export all</a>
+          ) : (
+            <button type="button" disabled className="inline-flex h-10 w-full shrink-0 items-center justify-center rounded-xl bg-sky-400 px-4 text-sm font-semibold text-slate-950 opacity-50 sm:w-[136px]">Export all</button>
+          )}
         </header>
 
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)]">
-          <section className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 shadow-2xl shadow-slate-950/30">
+        <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 overflow-hidden xl:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] xl:grid-rows-[minmax(0,1fr)] xl:gap-5">
+          <section className="min-h-0 overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-4 shadow-2xl shadow-slate-950/30 sm:p-5">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-semibold text-white">Website list</h2>
@@ -471,9 +499,9 @@ export function BatchRenderWorkspace() {
               value={input}
               onChange={(event) => setInput(event.target.value)}
               disabled={isBusy || !isRestored}
-              rows={12}
+              rows={4}
+              className="mt-4 w-full resize-none rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 font-mono text-sm leading-6 text-white outline-none placeholder:text-slate-600 focus:border-sky-400 disabled:opacity-60"
               placeholder={`https://example.com\nhttps://another-product.com`}
-              className="mt-4 w-full resize-y rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 font-mono text-sm leading-6 text-white outline-none placeholder:text-slate-600 focus:border-sky-400 disabled:opacity-60"
             />
             {invalid.length > 0 ? <p className="mt-2 text-xs text-rose-300">{invalid.length} invalid line{invalid.length === 1 ? "" : "s"} will be ignored until corrected.</p> : null}
             {urls.length > MAX_URLS ? <p className="mt-2 text-xs text-rose-300">Keep the batch to {MAX_URLS} URLs or fewer.</p> : null}
@@ -489,80 +517,82 @@ export function BatchRenderWorkspace() {
             </div>
           </section>
 
-          <section className="space-y-3">
+          <section className="min-h-0 space-y-2 overflow-y-auto overscroll-contain pr-1 xl:pr-2">
             {urls.length === 0 ? <div className="flex min-h-64 items-center justify-center rounded-3xl border border-dashed border-white/10 bg-white/[0.025] p-8 text-center text-sm text-slate-500">Analyzed projects and rendered videos will appear here.</div> : null}
             {urls.map((url, index) => {
               const job = jobs[url];
               const project = job?.project;
               const statusText = job?.status === "analyzing" ? "Analyzing site" : job?.status === "ready" ? "Ready to render" : job?.status === "rendering" ? `${Math.round((job.progress ?? 0) * 100)}% · ${job.renderStage ?? "Rendering"}` : job?.status === "done" ? "Video ready" : job?.status === "error" ? "Error" : "Waiting";
               return (
-                <article key={url} className="overflow-hidden rounded-3xl border border-white/10 bg-slate-950/55">
-                  <div className="flex items-center gap-3 border-b border-white/10 px-4 py-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sky-300/10 text-xs font-bold text-sky-200">{index + 1}</span>
+                <article key={url} className="overflow-hidden rounded-2xl border border-white/10 bg-slate-950/55">
+                  <div className="flex items-center gap-2.5 border-b border-white/10 px-3 py-2">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sky-300/10 text-[11px] font-bold text-sky-200">{index + 1}</span>
                     <div className="min-w-0 flex-1"><h3 className="truncate text-sm font-semibold text-white">{project?.projectName || new URL(url).hostname}</h3><p className="truncate text-xs text-slate-500">{url}</p></div>
                     <span className={`shrink-0 text-xs ${job?.status === "error" ? "text-rose-300" : job?.status === "done" ? "text-emerald-300" : "text-slate-400"}`}>{statusText}</span>
                   </div>
                   {project ? (
-                    <div className="grid gap-4 p-4 md:grid-cols-[100px_minmax(0,1fr)]">
-                      <div className="flex flex-col gap-2">
-                        <label title="Click to replace logo" className={`flex h-20 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-3 ${isBusy || uploadingLogoUrl === url ? "pointer-events-none opacity-60" : "hover:border-sky-300/40"}`}>
+                    <div className="grid gap-3 p-3 md:grid-cols-[76px_minmax(0,1fr)]">
+                      <div className="flex flex-col gap-1.5">
+                        <label title="Click to replace logo" className={`flex h-16 cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/[0.04] p-2 ${isBusy || uploadingLogoUrl === url ? "pointer-events-none opacity-60" : "hover:border-sky-300/40"}`}>
                           {project.logoImageUrl ? <img src={project.logoImageUrl} alt={`${project.projectName} logo — click to replace`} className="max-h-full max-w-full object-contain" /> : <span className="text-center text-xs text-slate-500">Click to upload logo</span>}
                           <input type="file" accept="image/*" className="sr-only" disabled={isBusy || uploadingLogoUrl === url} onChange={async (event) => { await handleLogoUpload(url, event.target.files?.[0] ?? null); event.target.value = ""; }} />
                         </label>
-                        <label className={`inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] px-2 py-1.5 text-[11px] font-semibold text-slate-200 transition hover:bg-white/10 ${isBusy || uploadingLogoUrl === url ? "pointer-events-none opacity-50" : ""}`}>
-                          {uploadingLogoUrl === url ? "Uploading..." : "Replace logo"}
+                        <label className={`inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] px-1.5 py-1 text-[10px] font-semibold text-slate-200 transition hover:bg-white/10 ${isBusy || uploadingLogoUrl === url ? "pointer-events-none opacity-50" : ""}`}>
+                          {uploadingLogoUrl === url ? "Uploading..." : "Replace"}
                           <input type="file" accept="image/*" className="sr-only" disabled={isBusy || uploadingLogoUrl === url} onChange={async (event) => { await handleLogoUpload(url, event.target.files?.[0] ?? null); event.target.value = ""; }} />
                         </label>
                       </div>
                       <div className="min-w-0">
                         {job.status === "rendering" || job.status === "done" ? (
-                          <div className="mb-3">
+                          <div className="mb-2">
                             <div className="mb-1 flex items-center justify-between gap-3 text-[11px] text-slate-400">
                               <span>{job.status === "done" ? "Video ready" : job.renderStage === "encoding" ? "Encoding video" : job.renderStage === "finalizing" ? "Finalizing video" : "Rendering video in browser"}</span>
                               <span>{Math.round((job.progress ?? 0) * 100)}%</span>
                             </div>
-                            <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                            <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
                               <div className={`h-full rounded-full transition-[width] duration-300 ${job.status === "done" ? "bg-emerald-300" : "bg-sky-400"}`} style={{ width: `${Math.round((job.progress ?? 0) * 100)}%` }} />
                             </div>
                           </div>
                         ) : null}
-                        <label className="block">
-                          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Project name</span>
-                          <input
-                            value={project.projectName}
-                            onChange={(event) => updateProject(url, { projectName: event.target.value })}
-                            disabled={isBusy || uploadingLogoUrl === url}
-                            className="mt-1.5 w-full rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none focus:border-sky-400 disabled:opacity-60"
-                          />
-                        </label>
-                        <label className="mt-3 block">
-                          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Slogan</span>
-                          <input
-                            value={project.slogan}
-                            onChange={(event) => updateProject(url, { slogan: event.target.value })}
-                            disabled={isBusy || uploadingLogoUrl === url}
-                            className="mt-1.5 w-full rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none focus:border-sky-400 disabled:opacity-60"
-                          />
-                        </label>
-                        {job.error ? <p className="mt-2 text-xs text-rose-300">{job.error}</p> : null}
-                        <label className="mt-3 block">
+                        <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
+                          <label className="block">
+                            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Project name</span>
+                            <input
+                              value={project.projectName}
+                              onChange={(event) => updateProject(url, { projectName: event.target.value })}
+                              disabled={isBusy || uploadingLogoUrl === url}
+                              className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950/80 px-2.5 py-1.5 text-sm text-white outline-none focus:border-sky-400 disabled:opacity-60"
+                            />
+                          </label>
+                          <label className="block">
+                            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Slogan</span>
+                            <input
+                              value={project.slogan}
+                              onChange={(event) => updateProject(url, { slogan: event.target.value })}
+                              disabled={isBusy || uploadingLogoUrl === url}
+                              className="mt-1 w-full rounded-lg border border-white/10 bg-slate-950/80 px-2.5 py-1.5 text-sm text-white outline-none focus:border-sky-400 disabled:opacity-60"
+                            />
+                          </label>
+                        </div>
+                        {job.error ? <p className="mt-1.5 text-xs text-rose-300">{job.error}</p> : null}
+                        <label className="mt-2 block">
                           <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Website screenshot URL</span>
-                          <div className="mt-1.5 flex flex-wrap gap-2">
+                          <div className="mt-1 flex flex-wrap gap-1.5">
                             <input
                               value={project.screenshotSourceUrl || project.url}
                               onChange={(event) => updateProject(url, { screenshotSourceUrl: event.target.value })}
                               disabled={isBusy}
-                              className="min-w-[180px] flex-1 rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-xs text-white outline-none focus:border-sky-400 disabled:opacity-60"
+                              className="min-w-[180px] flex-1 rounded-lg border border-white/10 bg-slate-950/80 px-2.5 py-1.5 text-xs text-white outline-none focus:border-sky-400 disabled:opacity-60"
                             />
                             <button
                               type="button"
                               onClick={() => void handleCaptureScreenshot(url)}
                               disabled={isBusy || !project.screenshotSourceUrl?.trim() && !project.url}
-                              className="shrink-0 rounded-xl border border-sky-300/20 bg-sky-300/10 px-3 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-300/15 disabled:cursor-wait disabled:opacity-50"
+                              className="shrink-0 rounded-lg border border-sky-300/20 bg-sky-300/10 px-2.5 py-1.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-300/15 disabled:cursor-wait disabled:opacity-50"
                             >
                               {capturingScreenshotUrl === url ? "Capturing..." : "Capture again"}
                             </button>
-                            <label className={`inline-flex cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10 ${isBusy ? "pointer-events-none opacity-50" : ""}`}>
+                            <label className={`inline-flex cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 transition hover:bg-white/10 ${isBusy ? "pointer-events-none opacity-50" : ""}`}>
                               {uploadingScreenshotUrl === url ? "Loading..." : "Upload screenshot"}
                               <input
                                 type="file"
@@ -577,9 +607,9 @@ export function BatchRenderWorkspace() {
                             </label>
                           </div>
                         </label>
-                        {project.screenshotImageUrl ? <img src={project.screenshotImageUrl} alt={`Screenshot of ${project.projectName}`} className="mt-3 max-h-48 w-full rounded-xl border border-white/10 object-cover object-top" /> : <p className="mt-3 rounded-xl bg-white/[0.04] p-3 text-xs text-amber-200">Website screenshot could not be captured.</p>}
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          {job.video ? <a href={job.video.href} download={job.video.fileName} className="rounded-lg border border-emerald-300/25 bg-emerald-300/10 px-3 py-2 text-xs font-semibold text-emerald-100 hover:bg-emerald-300/15">Download video</a> : null}
+                        {project.screenshotImageUrl ? <img src={project.screenshotImageUrl} alt={`Screenshot of ${project.projectName}`} className="mt-2 max-h-24 w-full rounded-lg border border-white/10 object-cover object-top" /> : <p className="mt-2 rounded-lg bg-white/[0.04] p-2 text-xs text-amber-200">Website screenshot could not be captured.</p>}
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {job.video ? <a href={job.video.href} download={job.video.fileName} className="rounded-lg border border-emerald-300/25 bg-emerald-300/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-100 hover:bg-emerald-300/15">Download video</a> : null}
                           <span className="self-center text-[11px] text-slate-500">Intro Click or Fade · random Audience / Description / Website Scroll · URL</span>
                         </div>
                       </div>
