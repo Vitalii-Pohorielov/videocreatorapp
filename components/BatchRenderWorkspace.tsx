@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserZip } from "@/lib/browserZip";
 import { exportSlidesToVideo, type VideoExportStage } from "@/lib/ffmpeg";
 import { prepareRemoteLogoImagesForExport } from "@/lib/browserExportAssets";
-import { fileToStoredUrl } from "@/lib/imageUpload";
+import { fileToOptimizedDataUrl, fileToStoredUrl } from "@/lib/imageUpload";
 import { clearBatchRenderCheckpoint, loadBatchRenderCheckpoint, saveBatchRenderCheckpoint } from "@/lib/batchRenderCheckpoint";
 import { getPremiumAuthorizationHeader } from "@/lib/premiumAccess";
 import { createScene, type ExportSettings, type Scene, type SceneTrack, type SceneType } from "@/lib/sceneDefinitions";
@@ -58,6 +58,18 @@ function toFileName(name: string) {
   return `${clean || "website-video"}.mp4`;
 }
 
+function toSceneUrlLabel(value: string) {
+  const trimmed = value.trim();
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    const hostname = parsed.hostname.replace(/^www\./i, "");
+    const pathname = parsed.pathname.replace(/\/+$/, "");
+    return `${hostname}${pathname}` || hostname;
+  } catch {
+    return trimmed.replace(/^https?:\/\//i, "").split(/[?#]/, 1)[0].replace(/\/+$/, "");
+  }
+}
+
 function buildOrderedScenes(project: PreparedProject): Scene[] {
   const generated = project.sceneTrack.scenes;
   const screenshot = project.screenshotImageUrl || generated.find((scene) => scene.type === "website-scroll")?.websiteImageUrl || "";
@@ -86,7 +98,7 @@ function buildOrderedScenes(project: PreparedProject): Scene[] {
       return { ...common, websiteImageUrl: screenshot };
     }
     if (type === "website-url") {
-      return { ...common, title: project.screenshotSourceUrl?.trim() || project.url };
+      return { ...common, title: toSceneUrlLabel(project.screenshotSourceUrl?.trim() || project.url) };
     }
     return common;
   });
@@ -110,12 +122,14 @@ export function BatchRenderWorkspace() {
   const [zipHref, setZipHref] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [uploadingLogoUrl, setUploadingLogoUrl] = useState<string | null>(null);
+  const [uploadingScreenshotUrl, setUploadingScreenshotUrl] = useState<string | null>(null);
   const [capturingScreenshotUrl, setCapturingScreenshotUrl] = useState<string | null>(null);
   const [isRestored, setIsRestored] = useState(false);
   const activeObjectUrlsRef = useRef<Set<string>>(new Set());
   const analysisAbortRef = useRef<AbortController | null>(null);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const lastSaveSignatureRef = useRef("");
+  const analyzeHandlerRef = useRef<() => Promise<void>>(async () => undefined);
 
   useEffect(() => {
     let active = true;
@@ -177,7 +191,7 @@ export function BatchRenderWorkspace() {
         project: job.project,
         video: job.video ? { blob: job.video.blob, fileName: job.video.fileName } : undefined,
       };
-      signatureParts.push(url, status, job.error, job.project?.projectName, job.project?.logoImageUrl, job.project?.screenshotSourceUrl, job.project?.screenshotUpdatedAt, job.video?.fileName, job.video?.blob.size);
+      signatureParts.push(url, status, job.error, job.project?.projectName, job.project?.slogan, job.project?.logoImageUrl, job.project?.screenshotSourceUrl, job.project?.screenshotUpdatedAt, job.video?.fileName, job.video?.blob.size);
     }
     const signature = JSON.stringify(signatureParts);
     if (signature === lastSaveSignatureRef.current) return;
@@ -207,7 +221,7 @@ export function BatchRenderWorkspace() {
     setZipHref(null);
   };
 
-  const updateProject = (url: string, updates: Partial<Pick<PreparedProject, "projectName" | "logoImageUrl" | "screenshotImageUrl" | "screenshotSourceUrl" | "screenshotUpdatedAt">>) => {
+  const updateProject = (url: string, updates: Partial<Pick<PreparedProject, "projectName" | "slogan" | "logoImageUrl" | "screenshotImageUrl" | "screenshotSourceUrl" | "screenshotUpdatedAt">>) => {
     const previousVideo = jobs[url]?.video;
     if (previousVideo) {
       URL.revokeObjectURL(previousVideo.href);
@@ -229,6 +243,7 @@ export function BatchRenderWorkspace() {
     const project = jobs[url]?.project;
     if (!file || !project) return;
     setUploadingLogoUrl(url);
+    setIsBusy(true);
     try {
       const logoImageUrl = await fileToStoredUrl(file, project.exportSettings.resolution, project.exportSettings.profile);
       updateProject(url, { logoImageUrl });
@@ -237,6 +252,24 @@ export function BatchRenderWorkspace() {
       setJobs((current) => ({ ...current, [url]: { ...current[url], error: errorMessage } }));
     } finally {
       setUploadingLogoUrl(null);
+      setIsBusy(false);
+    }
+  };
+
+  const handleScreenshotUpload = async (url: string, file: File | null) => {
+    const project = jobs[url]?.project;
+    if (!file || !project) return;
+    setUploadingScreenshotUrl(url);
+    setIsBusy(true);
+    try {
+      const screenshotImageUrl = await fileToOptimizedDataUrl(file, project.exportSettings.resolution, project.exportSettings.profile);
+      updateProject(url, { screenshotImageUrl, screenshotUpdatedAt: Date.now() });
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : "Could not load this screenshot.";
+      setJobs((current) => ({ ...current, [url]: { ...current[url], error: errorMessage } }));
+    } finally {
+      setUploadingScreenshotUrl(null);
+      setIsBusy(false);
     }
   };
 
@@ -271,30 +304,28 @@ export function BatchRenderWorkspace() {
 
   const handleAnalyze = async () => {
     if (isBusy) return;
-    if (invalid.length > 0) {
-      setPhase("error");
-      setMessage(`Fix these invalid URLs first: ${invalid.slice(0, 3).join(", ")}`);
-      return;
-    }
     if (urls.length < 1 || urls.length > MAX_URLS) {
-      setPhase("error");
-      setMessage(`Enter between 1 and ${MAX_URLS} valid URLs.`);
+      if (urls.length > MAX_URLS) setMessage(`Keep the batch to ${MAX_URLS} URLs or fewer.`);
       return;
     }
+    const pendingUrls = urls.filter((url) => !jobs[url] || jobs[url].status === "queued");
+    if (pendingUrls.length === 0) return;
 
-    clearDownloads();
     const controller = new AbortController();
     analysisAbortRef.current = controller;
-    setJobs(Object.fromEntries(urls.map((url) => [url, { url, status: "queued" as const }])));
+    setJobs((current) => ({
+      ...current,
+      ...Object.fromEntries(pendingUrls.map((url) => [url, { url, status: "queued" as const }])),
+    }));
     setPhase("analyzing");
     setIsBusy(true);
-    setMessage(`Analyzing ${urls.length} website${urls.length === 1 ? "" : "s"} (two at a time)...`);
+    setMessage(`Analyzing ${pendingUrls.length} new website${pendingUrls.length === 1 ? "" : "s"} (two at a time)...`);
     let nextIndex = 0;
     let failureCount = 0;
 
     const worker = async () => {
-      while (nextIndex < urls.length && !controller.signal.aborted) {
-        const url = urls[nextIndex++];
+      while (nextIndex < pendingUrls.length && !controller.signal.aborted) {
+        const url = pendingUrls[nextIndex++];
         setJobs((current) => ({ ...current, [url]: { url, status: "analyzing" } }));
         try {
           const response = await fetch("/api/batch-render/analyze", {
@@ -316,14 +347,24 @@ export function BatchRenderWorkspace() {
     };
 
     try {
-      await Promise.all(Array.from({ length: Math.min(2, urls.length) }, () => worker()));
-      setMessage(failureCount ? "Some websites could not be analyzed. Review their errors and analyze again." : "Analysis complete. Review the logos, slogans, and screenshots, then render the videos.");
+      await Promise.all(Array.from({ length: Math.min(2, pendingUrls.length) }, () => worker()));
+      setMessage(failureCount ? "Some websites could not be analyzed. Retry those cards to try again." : "Analysis complete. Review the project name, slogan, logo, and screenshot before rendering.");
       setPhase("idle");
     } finally {
       analysisAbortRef.current = null;
       setIsBusy(false);
     }
   };
+
+  analyzeHandlerRef.current = handleAnalyze;
+
+  useEffect(() => {
+    if (!isRestored || isBusy || urls.length === 0 || urls.length > MAX_URLS) return undefined;
+    const hasPending = urls.some((url) => !jobs[url] || jobs[url].status === "queued");
+    if (!hasPending) return undefined;
+    const timeout = window.setTimeout(() => void analyzeHandlerRef.current(), 700);
+    return () => window.clearTimeout(timeout);
+  }, [isBusy, isRestored, jobs, urls]);
 
   const handleRender = async () => {
     if (isBusy) return;
@@ -422,7 +463,7 @@ export function BatchRenderWorkspace() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-semibold text-white">Website list</h2>
-                <p className="mt-1 text-xs text-slate-400">One URL per line. Duplicate links are removed.</p>
+                <p className="mt-1 text-xs text-slate-400">One URL per line. New links start analyzing automatically.</p>
               </div>
               <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${urls.length > MAX_URLS ? "border-rose-300/25 bg-rose-300/10 text-rose-200" : "border-sky-300/20 bg-sky-300/10 text-sky-100"}`}>{urls.length}/{MAX_URLS}</span>
             </div>
@@ -434,11 +475,9 @@ export function BatchRenderWorkspace() {
               placeholder={`https://example.com\nhttps://another-product.com`}
               className="mt-4 w-full resize-y rounded-2xl border border-white/10 bg-slate-950/80 px-4 py-3 font-mono text-sm leading-6 text-white outline-none placeholder:text-slate-600 focus:border-sky-400 disabled:opacity-60"
             />
-            {invalid.length > 0 ? <p className="mt-2 text-xs text-rose-300">{invalid.length} invalid line{invalid.length === 1 ? "" : "s"}; fix them before analysis.</p> : null}
+            {invalid.length > 0 ? <p className="mt-2 text-xs text-rose-300">{invalid.length} invalid line{invalid.length === 1 ? "" : "s"} will be ignored until corrected.</p> : null}
+            {urls.length > MAX_URLS ? <p className="mt-2 text-xs text-rose-300">Keep the batch to {MAX_URLS} URLs or fewer.</p> : null}
             <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" onClick={() => void handleAnalyze()} disabled={isBusy || !isRestored || urls.length === 0 || urls.length > MAX_URLS} className="rounded-xl bg-sky-400 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-sky-300 disabled:cursor-not-allowed disabled:opacity-50">
-                {phase === "analyzing" ? "Analyzing sites..." : "Analyze websites"}
-              </button>
               <button type="button" onClick={() => void handleRender()} disabled={isBusy || !isRestored || !urls.some((url) => jobs[url]?.project)} className="rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-50">
                 {phase === "rendering" || phase === "zipping" ? "Rendering batch..." : urls.some((url) => jobs[url]?.video) ? "Render again" : "Render videos"}
               </button>
@@ -487,28 +526,33 @@ export function BatchRenderWorkspace() {
                             </div>
                           </div>
                         ) : null}
-                        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Generated slogan</p>
-                        <p className="mt-1 text-base font-medium text-white">{project.slogan || "No slogan returned"}</p>
-                        <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-                          <label className="block">
-                            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Project name</span>
-                            <input
-                              value={project.projectName}
-                              onChange={(event) => updateProject(url, { projectName: event.target.value })}
-                              disabled={isBusy || uploadingLogoUrl === url}
-                              className="mt-1.5 w-full rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none focus:border-sky-400 disabled:opacity-60"
-                            />
-                          </label>
-                        </div>
+                        <label className="block">
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Project name</span>
+                          <input
+                            value={project.projectName}
+                            onChange={(event) => updateProject(url, { projectName: event.target.value })}
+                            disabled={isBusy || uploadingLogoUrl === url}
+                            className="mt-1.5 w-full rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none focus:border-sky-400 disabled:opacity-60"
+                          />
+                        </label>
+                        <label className="mt-3 block">
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Slogan</span>
+                          <input
+                            value={project.slogan}
+                            onChange={(event) => updateProject(url, { slogan: event.target.value })}
+                            disabled={isBusy || uploadingLogoUrl === url}
+                            className="mt-1.5 w-full rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-sm text-white outline-none focus:border-sky-400 disabled:opacity-60"
+                          />
+                        </label>
                         {job.error ? <p className="mt-2 text-xs text-rose-300">{job.error}</p> : null}
                         <label className="mt-3 block">
                           <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Website screenshot URL</span>
-                          <div className="mt-1.5 flex gap-2">
+                          <div className="mt-1.5 flex flex-wrap gap-2">
                             <input
                               value={project.screenshotSourceUrl || project.url}
                               onChange={(event) => updateProject(url, { screenshotSourceUrl: event.target.value })}
                               disabled={isBusy}
-                              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-xs text-white outline-none focus:border-sky-400 disabled:opacity-60"
+                              className="min-w-[180px] flex-1 rounded-xl border border-white/10 bg-slate-950/80 px-3 py-2 text-xs text-white outline-none focus:border-sky-400 disabled:opacity-60"
                             />
                             <button
                               type="button"
@@ -518,6 +562,19 @@ export function BatchRenderWorkspace() {
                             >
                               {capturingScreenshotUrl === url ? "Capturing..." : "Capture again"}
                             </button>
+                            <label className={`inline-flex cursor-pointer items-center justify-center rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/10 ${isBusy ? "pointer-events-none opacity-50" : ""}`}>
+                              {uploadingScreenshotUrl === url ? "Loading..." : "Upload screenshot"}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="sr-only"
+                                disabled={isBusy}
+                                onChange={async (event) => {
+                                  await handleScreenshotUpload(url, event.target.files?.[0] ?? null);
+                                  event.target.value = "";
+                                }}
+                              />
+                            </label>
                           </div>
                         </label>
                         {project.screenshotImageUrl ? <img src={project.screenshotImageUrl} alt={`Screenshot of ${project.projectName}`} className="mt-3 max-h-48 w-full rounded-xl border border-white/10 object-cover object-top" /> : <p className="mt-3 rounded-xl bg-white/[0.04] p-3 text-xs text-amber-200">Website screenshot could not be captured.</p>}
@@ -527,7 +584,12 @@ export function BatchRenderWorkspace() {
                         </div>
                       </div>
                     </div>
-                  ) : job?.error ? <p className="p-4 text-sm text-rose-200">{job.error}</p> : <p className="p-4 text-xs text-slate-500">Waiting for analysis to start.</p>}
+                  ) : job?.error ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                      <p className="min-w-0 flex-1 text-sm text-rose-200">{job.error}</p>
+                      <button type="button" disabled={isBusy} onClick={() => setJobs((current) => ({ ...current, [url]: { ...current[url], status: "queued", error: undefined } }))} className="rounded-lg border border-rose-300/25 bg-rose-300/10 px-3 py-2 text-xs font-semibold text-rose-100 hover:bg-rose-300/15 disabled:opacity-50">Retry analysis</button>
+                    </div>
+                  ) : <p className="p-4 text-xs text-slate-500">Waiting for automatic analysis.</p>}
                 </article>
               );
             })}
