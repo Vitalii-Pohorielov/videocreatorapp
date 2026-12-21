@@ -54,6 +54,7 @@ let reactRendererPromise:
 let renderHost: HTMLDivElement | null = null;
 let renderRoot: ReturnType<ReactClientModule["createRoot"]> | null = null;
 let renderHostSize: { width: number; height: number } | null = null;
+let exportQueue: Promise<void> = Promise.resolve();
 let announcementHeroBackgroundVideo: HTMLVideoElement | null = null;
 let announcementHeroBackgroundVideoReadyPromise: Promise<HTMLVideoElement> | null = null;
 const exportFontEmbedCssCache = new Map<string, Promise<string>>();
@@ -730,7 +731,7 @@ function toSafeVideoFileName(projectName?: string) {
   return `${baseName || "video-project"}.mp4`;
 }
 
-export async function exportSlidesToVideo(
+async function exportSlidesToVideoExclusive(
   scenes: Scene[],
   settings: ExportSettings,
   onProgress?: (value: number) => void,
@@ -846,5 +847,29 @@ export async function exportSlidesToVideo(
   } finally {
     latestProgressCallback = undefined;
     cleanupRenderSurface();
+  }
+}
+
+/** Serialize browser exports because they share one FFmpeg instance and React root. */
+export async function exportSlidesToVideo(
+  scenes: Scene[],
+  settings: ExportSettings,
+  onProgress?: (value: number) => void,
+  projectName?: string,
+  onStageChange?: (stage: VideoExportStage) => void,
+  signal?: AbortSignal,
+) {
+  let release!: () => void;
+  const previousExport = exportQueue;
+  exportQueue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await previousExport;
+
+  try {
+    throwIfVideoExportCancelled(signal);
+    return await exportSlidesToVideoExclusive(scenes, settings, onProgress, projectName, onStageChange, signal);
+  } finally {
+    release();
   }
 }
