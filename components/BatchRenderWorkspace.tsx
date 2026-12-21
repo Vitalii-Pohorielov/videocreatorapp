@@ -486,7 +486,7 @@ export function BatchRenderWorkspace() {
           )}
         </header>
 
-        <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 overflow-hidden xl:grid-cols-[minmax(0,0.82fr)_minmax(0,1.18fr)] xl:grid-rows-[minmax(0,1fr)] xl:gap-5">
+        <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-3 overflow-hidden xl:grid-cols-[minmax(0,0.58fr)_minmax(0,1.42fr)] xl:grid-rows-[minmax(0,1fr)] xl:gap-5">
           <section className="min-h-0 overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] p-4 shadow-2xl shadow-slate-950/30 sm:p-5">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -511,9 +511,35 @@ export function BatchRenderWorkspace() {
               </button>
               <button type="button" onClick={handleClear} disabled={isBusy || !isRestored} className="rounded-xl border border-white/10 px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-white/[0.06] disabled:opacity-50">Clear</button>
             </div>
-            <div className={`mt-4 rounded-2xl border px-4 py-3 text-sm ${phase === "error" ? "border-rose-300/20 bg-rose-300/[0.06] text-rose-100" : "border-white/10 bg-slate-950/50 text-slate-300"}`}>
-              <div className="flex items-center justify-between gap-3"><span className="font-medium capitalize">{phase}</span>{phase === "rendering" ? <span>{completedCount}/{urls.length} done</span> : null}</div>
-              <p className="mt-1 text-xs leading-5 text-slate-400">{message}</p>
+            <div className="mt-4 rounded-2xl border border-white/10 bg-gradient-to-br from-slate-950/80 to-slate-900/50 p-3.5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Scene order & card fields</p>
+                <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-slate-500">5 scenes</span>
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex items-start gap-2.5 rounded-xl border border-sky-300/20 bg-sky-300/[0.06] px-2.5 py-2">
+                  <div className="min-w-0"><p className="text-xs font-semibold text-sky-100">Intro Click or Fade <span className="font-normal text-slate-500">· random, first</span></p><p className="mt-0.5 text-[11px] leading-4 text-slate-400">Project name &amp; logo</p></div>
+                </div>
+                <div className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.025] px-2.5 py-2">
+                  <div className="min-w-0"><p className="text-xs font-semibold text-slate-200">Audience <span className="font-normal text-fuchsia-200/70">· shuffled</span></p><p className="mt-0.5 text-[11px] leading-4 text-slate-400">Audience from site analysis</p></div>
+                </div>
+                <div className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.025] px-2.5 py-2">
+                  <div className="min-w-0"><p className="text-xs font-semibold text-slate-200">Description <span className="font-normal text-fuchsia-200/70">· shuffled</span></p><p className="mt-0.5 text-[11px] leading-4 text-slate-400">Card slogan</p></div>
+                </div>
+                <div className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.025] px-2.5 py-2">
+                  <div className="min-w-0"><p className="text-xs font-semibold text-slate-200">Website Scroll <span className="font-normal text-fuchsia-200/70">· shuffled</span></p><p className="mt-0.5 text-[11px] leading-4 text-slate-400">Card screenshot</p></div>
+                </div>
+                <div className="flex items-start gap-2.5 rounded-xl border border-emerald-300/20 bg-emerald-300/[0.05] px-2.5 py-2">
+                  <div className="min-w-0"><p className="text-xs font-semibold text-emerald-100">URL <span className="font-normal text-slate-500">· last</span></p><p className="mt-0.5 text-[11px] leading-4 text-slate-400">Screenshot URL as domain/path</p></div>
+                </div>
+              </div>
+              <p className="mt-2 text-[10px] leading-4 text-slate-500">Card logo appears in every scene.</p>
+              {phase !== "idle" ? (
+                <div className={`mt-3 border-t border-white/[0.06] pt-2 text-xs leading-5 ${phase === "error" ? "text-rose-200" : "text-slate-400"}`}>
+                  <div className="flex items-center justify-between gap-3"><span className="font-medium capitalize">{phase}</span>{phase === "rendering" ? <span>{completedCount}/{urls.length} done</span> : null}</div>
+                  <p className="mt-0.5">{message}</p>
+                </div>
+              ) : null}
             </div>
           </section>
 
@@ -554,6 +580,8 @@ export function BatchRenderWorkspace() {
                             </div>
                           </div>
                         ) : null}
+                        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.55fr)_minmax(190px,1fr)]">
+                        <div className="min-w-0">
                         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
                           <label className="block">
                             <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Project name</span>
@@ -607,10 +635,17 @@ export function BatchRenderWorkspace() {
                             </label>
                           </div>
                         </label>
-                        {project.screenshotImageUrl ? <img src={project.screenshotImageUrl} alt={`Screenshot of ${project.projectName}`} className="mt-2 max-h-24 w-full rounded-lg border border-white/10 object-cover object-top" /> : <p className="mt-2 rounded-lg bg-white/[0.04] p-2 text-xs text-amber-200">Website screenshot could not be captured.</p>}
                         <div className="mt-2 flex flex-wrap gap-2">
                           {job.video ? <a href={job.video.href} download={job.video.fileName} className="rounded-lg border border-emerald-300/25 bg-emerald-300/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-100 hover:bg-emerald-300/15">Download video</a> : null}
-                          <span className="self-center text-[11px] text-slate-500">Intro Click or Fade · random Audience / Description / Website Scroll · URL</span>
+                        </div>
+                        </div>
+                        <div className="min-w-0">
+                          {project.screenshotImageUrl ? (
+                            <img src={project.screenshotImageUrl} alt={`Screenshot of ${project.projectName}`} className="h-full min-h-36 max-h-56 w-full rounded-lg border border-white/10 object-cover object-top" />
+                          ) : (
+                            <p className="flex min-h-36 h-full items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] p-3 text-center text-xs text-amber-200">Website screenshot could not be captured.</p>
+                          )}
+                        </div>
                         </div>
                       </div>
                     </div>
