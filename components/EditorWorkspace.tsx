@@ -947,7 +947,7 @@ export function EditorWorkspace({
         onClose={() => setIsVideoWorkspaceModalOpen(false)}
         onSelect={(workspace) => {
           setIsVideoWorkspaceModalOpen(false);
-          router.replace((workspace === "express-render" ? "/express-video-generation" : `${workspaceBasePath}?videoType=${workspace}`) as Route);
+          router.replace((workspace === "batch-render" ? "/batch-render" : `${workspaceBasePath}?videoType=${workspace}`) as Route);
         }}
       />
       {isGenerateConfirmOpen ? (

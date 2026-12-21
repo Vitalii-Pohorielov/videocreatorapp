@@ -38,7 +38,7 @@ export async function requirePremiumApiAccess(request: Request): Promise<Premium
   const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
 
   if (!token) {
-    return { allowed: false, status: 401, error: "Sign in to use Express Render." };
+    return { allowed: false, status: 401, error: "Sign in to use this feature." };
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -55,7 +55,7 @@ export async function requirePremiumApiAccess(request: Request): Promise<Premium
     const { data: userData, error: userError } = await supabase.auth.getUser(token);
 
     if (userError || !userData.user) {
-      return { allowed: false, status: 401, error: "Sign in to use Express Render." };
+      return { allowed: false, status: 401, error: "Sign in to use this feature." };
     }
 
     const { data, error } = await supabase
@@ -69,7 +69,7 @@ export async function requirePremiumApiAccess(request: Request): Promise<Premium
     }
 
     if (!data?.is_premium) {
-      return { allowed: false, status: 403, error: "Express Render is available to Premium users only." };
+      return { allowed: false, status: 403, error: "This feature is available to Premium users only." };
     }
 
     return { allowed: true };

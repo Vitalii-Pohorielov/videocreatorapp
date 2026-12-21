@@ -156,23 +156,6 @@ export function ProjectsWorkspace() {
               </button>
               {isPremium && !isPremiumLoading ? (
                 <Link
-                  href="/express-video-generation"
-                  className="rounded-2xl border border-sky-300/30 bg-sky-300/10 px-5 py-3 text-sm font-semibold text-sky-100 transition hover:bg-sky-300/15"
-                >
-                  Express render
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-3 text-sm font-semibold text-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
-                  title={isPremiumLoading ? "Checking access" : "Premium only"}
-                >
-                  {isPremiumLoading ? "Checking access..." : "Express render · Premium"}
-                </button>
-              )}
-              {isPremium && !isPremiumLoading ? (
-                <Link
                   href={"/batch-render" as Route}
                   className="rounded-2xl border border-emerald-300/30 bg-emerald-300/10 px-5 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-300/15"
                 >
@@ -325,7 +308,7 @@ export function ProjectsWorkspace() {
         isPremium={isPremium}
         onSelect={(workspace) => {
           setIsVideoWorkspaceModalOpen(false);
-          router.push(workspace === "express-render" ? "/express-video-generation" : `/editor?videoType=${workspace}`);
+          router.push((workspace === "batch-render" ? "/batch-render" : `/editor?videoType=${workspace}`) as Route);
         }}
       />
     </main>
