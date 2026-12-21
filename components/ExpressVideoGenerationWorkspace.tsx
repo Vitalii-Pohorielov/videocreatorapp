@@ -20,7 +20,7 @@ import { splitSloganIntoThreeLines } from "@/lib/sloganLines";
 // Keep in sync with MAX_EXPRESS_BATCH_URLS in lib/expressVideoBatch.ts.
 // Defined locally because that module imports server-only dependencies
 // (fs, @remotion/renderer) that cannot be bundled into a client component.
-const MAX_EXPRESS_BATCH_URLS = 15;
+const MAX_EXPRESS_BATCH_URLS = 10;
 const EXPRESS_DRAFT_STORAGE_KEY = "express-video-generation:draft:v1";
 
 type BatchStatus = "idle" | "queued" | "scraping" | "rendering" | "zipping" | "done" | "error" | "cancelled";
@@ -388,6 +388,7 @@ export function ExpressVideoGenerationWorkspace() {
   const [statusMessage, setStatusMessage] = useState("Waiting for URLs");
   const [downloadHref, setDownloadHref] = useState<string | null>(null);
   const [downloadFileName, setDownloadFileName] = useState("express-video-generation.zip");
+  const [individualDownloads, setIndividualDownloads] = useState<Record<string, { href: string; fileName: string }>>({});
   const [currentVideoProgress, setCurrentVideoProgress] = useState(0);
   const [isCancellingRender, setIsCancellingRender] = useState(false);
   const [progress, setProgress] = useState<BatchProgress>({
@@ -404,6 +405,7 @@ export function ExpressVideoGenerationWorkspace() {
   const [isDraftRestored, setIsDraftRestored] = useState(false);
   const activeScrapesRef = useRef<Set<string>>(new Set());
   const renderAbortControllerRef = useRef<AbortController | null>(null);
+  const individualDownloadUrlsRef = useRef<Set<string>>(new Set());
   const renderRecoveryStartedRef = useRef(false);
   const flushRenderCheckpointRef = useRef<(() => Promise<void>) | null>(null);
   const handleGenerateRef = useRef<(resume?: { checkpoint: ExpressRenderCheckpoint; files: ZipEntry[] }) => Promise<void>>(async () => undefined);
@@ -464,7 +466,16 @@ export function ExpressVideoGenerationWorkspace() {
       if (currentHref) URL.revokeObjectURL(currentHref);
       return null;
     });
+    for (const href of individualDownloadUrlsRef.current) URL.revokeObjectURL(href);
+    individualDownloadUrlsRef.current.clear();
+    setIndividualDownloads({});
     setDownloadFileName("express-video-generation.zip");
+  };
+
+  const rememberIndividualDownload = (url: string, fileName: string, blob: Blob) => {
+    const href = URL.createObjectURL(blob);
+    individualDownloadUrlsRef.current.add(href);
+    setIndividualDownloads((current) => ({ ...current, [url]: { href, fileName } }));
   };
 
   const updateFromProgress = (nextProgress: BatchProgress) => {
@@ -779,6 +790,7 @@ export function ExpressVideoGenerationWorkspace() {
             }
           }
           files.push({ name: fileName, data: result.blob });
+          rememberIndividualDownload(project.sourceUrl, fileName, result.blob);
           setCurrentVideoProgress(1);
         } finally {
           URL.revokeObjectURL(result.url);
@@ -928,6 +940,12 @@ export function ExpressVideoGenerationWorkspace() {
         const checkpoint = await loadExpressRenderCheckpoint();
         if (!checkpoint) return;
 
+        const videos = await loadExpressRenderVideos(checkpoint.id);
+        for (const video of videos) {
+          const project = checkpoint.projects[video.projectIndex];
+          if (project) rememberIndividualDownload(project.sourceUrl, video.name, video.blob);
+        }
+
         if (checkpoint.state === "done" && checkpoint.archive) {
           setProgress(checkpoint.progress);
           setStatus("done");
@@ -939,7 +957,6 @@ export function ExpressVideoGenerationWorkspace() {
 
         if (checkpoint.state !== "running") return;
 
-        const videos = await loadExpressRenderVideos(checkpoint.id);
         const files: ZipEntry[] = videos
           .filter((video) => video.projectIndex < checkpoint.nextProjectIndex)
           .map((video) => ({ name: video.name, data: video.blob }));
@@ -999,6 +1016,8 @@ export function ExpressVideoGenerationWorkspace() {
         if (currentHref) URL.revokeObjectURL(currentHref);
         return null;
       });
+      for (const href of individualDownloadUrlsRef.current) URL.revokeObjectURL(href);
+      individualDownloadUrlsRef.current.clear();
     };
   }, []);
 
@@ -1100,7 +1119,7 @@ export function ExpressVideoGenerationWorkspace() {
                   return (
                     <details
                       key={`${url}-${index}`}
-                      open={draft?.status === "error" || isPreparing || isCurrentRender}
+                      open={draft?.status === "error" || isPreparing || isCurrentRender || Boolean(individualDownloads[url])}
                       className={`rounded-2xl border transition ${
                         isCompleted
                           ? "border-emerald-400/25 bg-emerald-400/10"
@@ -1141,6 +1160,15 @@ export function ExpressVideoGenerationWorkspace() {
                       </summary>
 
                       <div className="border-t border-white/10 px-3 pb-3 pt-3">
+                        {individualDownloads[url] ? (
+                          <a
+                            href={individualDownloads[url].href}
+                            download={individualDownloads[url].fileName}
+                            className="mb-3 inline-flex rounded-xl border border-emerald-300/25 bg-emerald-300/10 px-3 py-2 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-300/15"
+                          >
+                            Download video
+                          </a>
+                        ) : null}
                         {draft?.status === "error" ? (
                           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <p className="text-sm text-rose-200">{draft.error || "Could not prepare this website."}</p>
@@ -1212,7 +1240,7 @@ export function ExpressVideoGenerationWorkspace() {
               <span className="text-xs font-medium text-slate-400">Render videos on this device</span>
             </div>
             <p className="mt-2 text-xs leading-5 text-amber-200/75">
-              Videos render sequentially in this tab. A batch of 15 may use substantial device memory; keep this tab open until the ZIP is ready.
+              Videos render sequentially in this tab. A batch of 10 may use substantial device memory; keep this tab open until the ZIP is ready.
             </p>
 
             <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
