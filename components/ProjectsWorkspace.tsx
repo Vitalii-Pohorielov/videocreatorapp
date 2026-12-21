@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { Route } from "next";
 import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { useEffect, useState } from "react";
@@ -168,6 +169,23 @@ export function ProjectsWorkspace() {
                   title={isPremiumLoading ? "Checking access" : "Premium only"}
                 >
                   {isPremiumLoading ? "Checking access..." : "Express render · Premium"}
+                </button>
+              )}
+              {isPremium && !isPremiumLoading ? (
+                <Link
+                  href={"/batch-render" as Route}
+                  className="rounded-2xl border border-emerald-300/30 bg-emerald-300/10 px-5 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-300/15"
+                >
+                  Batch render
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  className="rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-3 text-sm font-semibold text-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
+                  title={isPremiumLoading ? "Checking access" : "Premium only"}
+                >
+                  {isPremiumLoading ? "Checking access..." : "Batch render · Premium"}
                 </button>
               )}
             </div>

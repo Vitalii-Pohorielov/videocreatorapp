@@ -30,6 +30,7 @@ type ScrapedSiteData = {
 export type GeneratedProjectPayload = {
   projectName: string;
   slogan: string;
+  audienceWords?: string[];
   sceneTrack: SceneTrack;
   exportSettings: ExportSettings;
 };
@@ -2662,6 +2663,7 @@ function buildProjectPayloadFromPlan(
   return {
     projectName,
     slogan,
+    audienceWords: uniqueNonEmpty(brief?.audience ?? [], 6),
     sceneTrack: {
       id: "main-track",
       name: "Scene Track",

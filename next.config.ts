@@ -12,6 +12,16 @@ const nextConfig: NextConfig = {
       "./node_modules/@remotion/compositor-linux-x64-gnu/**/*",
       "./node_modules/@remotion/compositor-linux-x64-musl/**/*",
     ],
+    "/api/batch-render/analyze": [
+      "./node_modules/@remotion/renderer/**/*",
+      "./node_modules/@sparticuz/chromium/**/*",
+      "./node_modules/remotion/**/*",
+    ],
+    "/api/batch-render/screenshot": [
+      "./node_modules/@remotion/renderer/**/*",
+      "./node_modules/@sparticuz/chromium/**/*",
+      "./node_modules/remotion/**/*",
+    ],
     "/api/express-video-generation/render": [
       "./public/remotion-bundles/mobile-video/**/*",
       "./node_modules/@remotion/renderer/**/*",
@@ -53,6 +63,16 @@ const nextConfig: NextConfig = {
       "./node_modules/@esbuild/linux-arm64/**/*",
     ],
     "/api/mobile-video/render": [
+      "./node_modules/@remotion/bundler/**/*",
+      "./node_modules/@rspack/**/*",
+      "./node_modules/@img/sharp-win32-*/**/*",
+      "./node_modules/typescript/**/*",
+      "./node_modules/webpack/**/*",
+      "./public/banner-themes/**/*",
+      "./public/scene-previews/**/*",
+      "./public/ffmpeg/**/*",
+    ],
+    "/api/batch-render/analyze": [
       "./node_modules/@remotion/bundler/**/*",
       "./node_modules/@rspack/**/*",
       "./node_modules/@img/sharp-win32-*/**/*",
