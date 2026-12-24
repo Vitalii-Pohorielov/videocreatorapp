@@ -1,7 +1,5 @@
 "use server";
 
-import { isIP } from "node:net";
-
 import { getFeatureAnimatedIcons } from "@/lib/animatedFeatureIcons";
 import { generateIttenPalette } from "@/lib/ittenPalette";
 import { createScene, getRandomAudienceTitle, presetDefaults, type ExportSettings, type Scene, type SceneTrack, type TemplatePreset, type VideoFontChoice } from "@/lib/sceneDefinitions";
@@ -28,94 +26,6 @@ type ScrapedSiteData = {
   contactDetails: string[];
   socialLinks: string[];
 };
-
-const maxInlineScreenshotBytes = 10 * 1024 * 1024;
-const supportedInlineImageTypes = new Set(["image/avif", "image/gif", "image/jpeg", "image/png", "image/svg+xml", "image/webp"]);
-
-function getSafeImageUrl(value: string) {
-  try {
-    const url = new URL(value);
-    const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
-    if (
-      (url.protocol !== "http:" && url.protocol !== "https:") ||
-      url.username ||
-      url.password ||
-      !hostname ||
-      isIP(hostname) ||
-      hostname === "localhost" ||
-      hostname.endsWith(".localhost") ||
-      hostname.endsWith(".local") ||
-      hostname.endsWith(".internal")
-    ) {
-      return null;
-    }
-    return url;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchInlineImageDataUrl(inputUrl: string) {
-  if (/^data:image\//i.test(inputUrl)) return inputUrl;
-
-  let currentUrl = inputUrl;
-  try {
-    for (let redirectCount = 0; redirectCount <= 3; redirectCount += 1) {
-      const safeUrl = getSafeImageUrl(currentUrl);
-      if (!safeUrl) return "";
-
-      const response = await fetch(safeUrl, {
-        redirect: "manual",
-        signal: AbortSignal.timeout(12000),
-        headers: { accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*;q=0.9" },
-      });
-      if (response.status >= 300 && response.status < 400) {
-        const location = response.headers.get("location");
-        if (!location || redirectCount === 3) return "";
-        currentUrl = new URL(location, safeUrl).toString();
-        continue;
-      }
-      if (!response.ok || !response.body) return "";
-
-      const contentType = (response.headers.get("content-type") ?? "").split(";", 1)[0]?.trim().toLowerCase() ?? "";
-      if (!supportedInlineImageTypes.has(contentType)) return "";
-      const contentLength = Number(response.headers.get("content-length") ?? 0);
-      if (contentLength > maxInlineScreenshotBytes) return "";
-
-      const reader = response.body.getReader();
-      const chunks: Uint8Array[] = [];
-      let totalBytes = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        totalBytes += value.byteLength;
-        if (totalBytes > maxInlineScreenshotBytes) {
-          await reader.cancel();
-          return "";
-        }
-        chunks.push(value);
-      }
-
-      return `data:${contentType};base64,${Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).toString("base64")}`;
-    }
-  } catch {
-    return "";
-  }
-
-  return "";
-}
-
-async function inlineFallbackScreenshotImage(scraped: ScrapedSiteData) {
-  const candidates = uniqueNonEmpty([...scraped.screenshotImageUrls, scraped.ogImageUrl], 3);
-  for (const candidate of candidates) {
-    const dataUrl = await fetchInlineImageDataUrl(candidate);
-    if (dataUrl) {
-      scraped.screenshotImageUrls = uniqueNonEmpty([dataUrl, ...scraped.screenshotImageUrls], 6);
-      scraped.ogImageUrl = dataUrl;
-      return;
-    }
-  }
-}
 
 export type GeneratedProjectPayload = {
   projectName: string;
@@ -2574,7 +2484,7 @@ function buildProjectPayloadFromPlan(
   const brief = plan.brief;
   const scenes: Scene[] = [];
   const usedSceneText = new Set<string>();
-  const primaryVisualUrl = scraped.screenshotImageUrls[0] || scraped.ogImageUrl;
+  const primaryVisualUrl = scraped.screenshotImageUrls[0] || "";
   const fallbackFeatureBullets = takeBullets(scraped.bullets.length ? scraped.bullets : scraped.headings.slice(1), 3);
   const featureFallbackSource = brief?.features?.length ? brief.features : scraped.featureCandidates.length ? scraped.featureCandidates : fallbackFeatureBullets;
   const fallbackPricingTitles = ["Starter", "Pro", "Team"];
@@ -3257,42 +3167,34 @@ export async function generateProjectFromUrl(inputUrl: string): Promise<Generate
   // Prefer the "Visit website" / product target when the input page is a listing
   // or directory page (e.g. https://devhunt.org/tool/difsh) so the scroll scene
   // shows the real product site instead of the directory page.
-  let screenshotTargetUrl = resolveScreenshotTargetUrl(normalizedUrl, scraped.productUrl);
-  const screenshotResult = await captureWebsiteScreenshotWithFinalUrl(screenshotTargetUrl).then(
-    (value) => ({ status: "fulfilled" as const, value }),
-    (reason) => ({ status: "rejected" as const, reason }),
-  );
-
+  const screenshotTargetCandidates = uniqueNonEmpty([resolveScreenshotTargetUrl(normalizedUrl, scraped.productUrl), normalizedUrl], 2);
+  let screenshotTargetUrl = screenshotTargetCandidates[0] ?? normalizedUrl;
   let capturedScreenshot: Awaited<ReturnType<typeof captureWebsiteScreenshotWithFinalUrl>> | null = null;
-  if (screenshotResult.status === "fulfilled") {
-    if (isAuthOrOnboardingUrl(screenshotResult.value.finalUrl)) {
-      console.warn("[generate-from-url] Screenshot target redirected to an auth page; ignoring that capture.", screenshotResult.value.finalUrl);
-
-      // If a directory page linked to a product URL that redirects to signup,
-      // use the original listing page as a visual fallback instead.
-      if (getHostname(normalizedUrl) !== getHostname(screenshotTargetUrl) && !isAuthOrOnboardingUrl(normalizedUrl)) {
-        const fallbackCapture = await captureWebsiteScreenshotWithFinalUrl(normalizedUrl).then(
-          (value) => ({ status: "fulfilled" as const, value }),
-          (reason) => ({ status: "rejected" as const, reason }),
-        );
-        if (fallbackCapture.status === "fulfilled" && !isAuthOrOnboardingUrl(fallbackCapture.value.finalUrl)) {
-          capturedScreenshot = fallbackCapture.value;
-        }
+  let screenshotError = "The capture was redirected to an authentication page.";
+  for (const targetUrl of screenshotTargetCandidates) {
+    try {
+      const capture = await captureWebsiteScreenshotWithFinalUrl(targetUrl);
+      if (isAuthOrOnboardingUrl(capture.finalUrl)) {
+        console.warn("[generate-from-url] Ignoring a screenshot that redirected to an auth page.", capture.finalUrl);
+        continue;
       }
-    } else {
-      capturedScreenshot = screenshotResult.value;
+      screenshotTargetUrl = capture.finalUrl;
+      capturedScreenshot = capture;
+      break;
+    } catch (error) {
+      screenshotError = error instanceof Error ? error.message : "Website screenshot capture failed.";
+      console.warn("[generate-from-url] Screenshot capture attempt failed.", { targetUrl, error: screenshotError });
     }
-  } else {
-    console.warn("[generate-from-url] Website screenshot capture failed, using scraped imagery.", screenshotResult.reason);
   }
 
-  if (capturedScreenshot) {
-    screenshotTargetUrl = capturedScreenshot.finalUrl;
-    scraped.screenshotImageUrls = uniqueNonEmpty([capturedScreenshot.screenshotDataUrl, ...scraped.screenshotImageUrls], 5);
-    scraped.ogImageUrl = scraped.ogImageUrl || capturedScreenshot.screenshotDataUrl;
-  } else {
-    await inlineFallbackScreenshotImage(scraped);
+  if (!capturedScreenshot) {
+    throw new Error(`Could not capture a screenshot of this website. ${screenshotError}`);
   }
+
+  // Website Scroll and website previews use only a browser-captured screenshot.
+  // Metadata images remain available for logo discovery, but never replace a failed page capture.
+  scraped.screenshotImageUrls = [capturedScreenshot.screenshotDataUrl];
+  scraped.ogImageUrl = capturedScreenshot.screenshotDataUrl;
 
   const fallbackBrief = buildDeterministicSiteBrief(scraped, normalizedUrl);
   const fallbackPlan = buildDeterministicProjectPlanFromBrief(fallbackBrief, scraped, normalizedUrl);
