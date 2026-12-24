@@ -91,6 +91,9 @@ export type SceneType =
   | "brand-reveal"
   | "brand-reveal-alt"
   | "brand-reveal-circle"
+  | "brand-reveal-logo-click"
+  | "brand-reveal-app-open"
+  | "brand-reveal-search"
   | "product-showcase"
   | "feature-grid"
   | "audience-reveal"
@@ -360,6 +363,51 @@ export const sceneDefinitions: SceneDefinition[] = [
       durationSeconds: 3.2,
       transition: getDefaultTransition(3, "brand-reveal-circle"),
       eyebrow: "Intro",
+      title: "Your product",
+      subtitle: "",
+      description: "",
+      bullets: [],
+      bulletEmojis: [],
+      bulletImageUrls: [],
+      websiteImageUrl: "",
+      logoImageUrl: "",
+      authorImageUrl: "",
+      mediaPosition: "right",
+    }),
+  },
+  ...([
+    ["brand-reveal-logo-click", "Logo Click", "Cursor clicks the logo, then the name slides out."],
+    ["brand-reveal-app-open", "App Open", "Cursor clicks an icon that opens into a full brand screen."],
+  ] as const).map(([type, label, catalogDescription]): SceneDefinition => ({
+    type,
+    label,
+    catalogDescription,
+    createTemplate: () => ({
+      type,
+      durationSeconds: 3.2,
+      transition: getDefaultTransition(2, type),
+      eyebrow: "",
+      title: "Your product",
+      subtitle: "",
+      description: "",
+      bullets: [],
+      bulletEmojis: [],
+      bulletImageUrls: [],
+      websiteImageUrl: "",
+      logoImageUrl: "",
+      authorImageUrl: "",
+      mediaPosition: "right",
+    }),
+  })),
+  {
+    type: "brand-reveal-search",
+    label: "Search",
+    catalogDescription: "Product name is typed into a search bar, then the brand appears.",
+    createTemplate: () => ({
+      type: "brand-reveal-search",
+      durationSeconds: 3.2,
+      transition: getDefaultTransition(2, "brand-reveal-search"),
+      eyebrow: "",
       title: "Your product",
       subtitle: "",
       description: "",

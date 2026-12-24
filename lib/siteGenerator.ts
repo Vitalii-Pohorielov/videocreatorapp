@@ -145,7 +145,13 @@ type GeneratedProjectPlan = {
   scenes: GeneratedScenePlan[];
 };
 
-type IntroSceneType = "brand-reveal" | "brand-reveal-alt" | "brand-reveal-circle";
+type IntroSceneType =
+  | "brand-reveal"
+  | "brand-reveal-alt"
+  | "brand-reveal-circle"
+  | "brand-reveal-logo-click"
+  | "brand-reveal-app-open"
+  | "brand-reveal-search";
 type SupportedGeneratedSceneType =
   | IntroSceneType
   | "product-showcase"
@@ -168,11 +174,28 @@ const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36";
 const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
 const MAX_GENERATED_SCENES = 6;
-const introSceneTypes: IntroSceneType[] = ["brand-reveal", "brand-reveal-alt", "brand-reveal-circle"];
+const introSceneTypes: IntroSceneType[] = [
+  "brand-reveal",
+  "brand-reveal-alt",
+  "brand-reveal-circle",
+  "brand-reveal-logo-click",
+  "brand-reveal-app-open",
+  "brand-reveal-search",
+];
+const randomIntroSceneTypes: IntroSceneType[] = [
+  "brand-reveal",
+  "brand-reveal-alt",
+  "brand-reveal-logo-click",
+  "brand-reveal-app-open",
+  "brand-reveal-search",
+];
 const supportedGeneratedSceneTypes: SupportedGeneratedSceneType[] = [
   "brand-reveal",
   "brand-reveal-alt",
   "brand-reveal-circle",
+  "brand-reveal-logo-click",
+  "brand-reveal-app-open",
+  "brand-reveal-search",
   "product-showcase",
   "feature-grid",
   "audience-reveal",
@@ -193,6 +216,9 @@ const sceneDisplayNames: Record<SupportedGeneratedSceneType, string> = {
   "brand-reveal": "Intro",
   "brand-reveal-alt": "Intro",
   "brand-reveal-circle": "Intro",
+  "brand-reveal-logo-click": "Logo Click",
+  "brand-reveal-app-open": "App Open",
+  "brand-reveal-search": "Search",
   "product-showcase": "Highlight",
   "feature-grid": "Features",
   "audience-reveal": "Audience",
@@ -1166,10 +1192,9 @@ function randomChoice<T>(values: T[]) {
   return values[Math.floor(Math.random() * values.length)] as T;
 }
 
-// Randomly picks one of the two intro scenes: "Intro Fade" (brand-reveal) or
-// "Intro Click" (brand-reveal-alt).
+// Randomly picks one of the available intro scene types.
 function randomIntroSceneType(): IntroSceneType {
-  return randomChoice<IntroSceneType>(["brand-reveal", "brand-reveal-alt"]);
+  return randomChoice<IntroSceneType>(randomIntroSceneTypes);
 }
 
 // Shuffles the middle scenes of a plan while keeping the first (intro) and the
@@ -2499,6 +2524,9 @@ function buildProjectPayloadFromPlan(
       case "brand-reveal":
       case "brand-reveal-alt":
       case "brand-reveal-circle":
+      case "brand-reveal-logo-click":
+      case "brand-reveal-app-open":
+      case "brand-reveal-search":
         scenes.push(
           withDuration(
             applyScene(scene, {

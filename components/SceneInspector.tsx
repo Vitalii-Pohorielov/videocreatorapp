@@ -566,10 +566,10 @@ export const SceneInspector = memo(function SceneInspector({
                 <input value={scene.name} onChange={(event) => onUpdate(scene.id, { name: event.target.value })} className={fieldClassName} />
               </label>
               <label className="block">
-                <span className={labelClassName}>{scene.type === "description" ? "Line 1" : scene.type === "website-url" ? "Website address" : scene.type === "announcement-hero" ? "Main title" : "Title"}</span>
+                <span className={labelClassName}>{scene.type === "description" ? "Line 1" : scene.type === "website-url" ? "Website address" : scene.type === "announcement-hero" ? "Main title" : scene.type === "brand-reveal-logo-click" || scene.type === "brand-reveal-app-open" || scene.type === "brand-reveal-search" ? "Name" : "Title"}</span>
                 <textarea value={scene.title} rows={3} onChange={(event) => onUpdate(scene.id, { title: event.target.value })} className={textareaClassName} />
               </label>
-              {scene.type !== "website-url" && scene.type !== "announcement-hero" && scene.type !== "brand-reveal" && scene.type !== "brand-reveal-alt" ? (
+              {scene.type !== "website-url" && scene.type !== "announcement-hero" && scene.type !== "brand-reveal" && scene.type !== "brand-reveal-alt" && scene.type !== "brand-reveal-logo-click" && scene.type !== "brand-reveal-app-open" && scene.type !== "brand-reveal-search" ? (
                 <label className="block">
                   <span className={labelClassName}>{scene.type === "description" ? "Line 2" : scene.type === "split-slogan" ? "Project name" : "Subtitle"}</span>
                   <textarea value={scene.subtitle} rows={3} onChange={(event) => onUpdate(scene.id, { subtitle: event.target.value })} className={textareaClassName} />
@@ -638,7 +638,7 @@ export const SceneInspector = memo(function SceneInspector({
           </InspectorSection>
         ) : null}
 
-        {scene.type === "brand-reveal" || scene.type === "brand-reveal-alt" ? (
+        {scene.type === "brand-reveal" || scene.type === "brand-reveal-alt" || scene.type === "brand-reveal-logo-click" || scene.type === "brand-reveal-app-open" || scene.type === "brand-reveal-search" ? (
           <InspectorSection title="Project logo" description="Upload a PNG or SVG logo for the intro scene.">
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <label className={`inline-flex cursor-pointer font-medium ${ghostButtonClassName}`}>

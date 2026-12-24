@@ -26,7 +26,7 @@ export function SceneTypeModal({ isOpen, isAnnouncementWorkspace, onClose, onSel
   const freeSceneDefinitions = filteredSceneDefinitions.filter((definition) => freePromoSceneTypes.includes(definition.type));
   const premiumSceneDefinitions = filteredSceneDefinitions.filter((definition) => !freePromoSceneTypes.includes(definition.type));
   const premiumGroups: Array<{ label: string; types: SceneType[] }> = [
-    { label: "Intro", types: ["brand-reveal-alt", "brand-reveal-circle"] },
+    { label: "Intro", types: ["brand-reveal-alt", "brand-reveal-circle", "brand-reveal-logo-click", "brand-reveal-app-open", "brand-reveal-search"] },
     { label: "Text", types: ["audience-reveal", "description", "center-text", "quote"] },
     { label: "Pricing", types: ["pricing", "pricing-peek"] },
     { label: "Code", types: ["code-preview", "code-review"] },

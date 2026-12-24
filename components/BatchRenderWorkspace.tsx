@@ -75,7 +75,14 @@ function buildOrderedScenes(project: PreparedProject): Scene[] {
   const generated = project.sceneTrack.scenes;
   const screenshot = project.screenshotImageUrl || generated.find((scene) => scene.type === "website-scroll")?.websiteImageUrl || "";
   const [sloganLine1, sloganLine2, sloganLine3] = splitSloganIntoThreeLines(project.slogan);
-  const introType: SceneType = Math.random() < 0.5 ? "brand-reveal-alt" : "brand-reveal";
+  const introTypes: SceneType[] = [
+    "brand-reveal",
+    "brand-reveal-alt",
+    "brand-reveal-logo-click",
+    "brand-reveal-app-open",
+    "brand-reveal-search",
+  ];
+  const introType = introTypes[Math.floor(Math.random() * introTypes.length)] ?? "brand-reveal";
   const middleTypes: SceneType[] = ["audience-reveal", "description", "website-scroll"];
   for (let index = middleTypes.length - 1; index > 0; index -= 1) {
     const swapIndex = Math.floor(Math.random() * (index + 1));
@@ -86,7 +93,13 @@ function buildOrderedScenes(project: PreparedProject): Scene[] {
   return sceneOrder.map((type, index) => {
     const scene = generated.find((candidate) => candidate.type === type) ?? createScene(type, index);
     const common = { ...scene, id: `batch-${index}-${scene.id}`, name: `${project.projectName} ${index + 1}`, durationSeconds: 3.5, logoImageUrl: project.logoImageUrl };
-    if (type === "brand-reveal" || type === "brand-reveal-alt") {
+    if (
+      type === "brand-reveal" ||
+      type === "brand-reveal-alt" ||
+      type === "brand-reveal-logo-click" ||
+      type === "brand-reveal-app-open" ||
+      type === "brand-reveal-search"
+    ) {
       return { ...common, title: project.projectName };
     }
     if (type === "audience-reveal") {

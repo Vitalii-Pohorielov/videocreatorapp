@@ -6,6 +6,8 @@ import { CodeEditorModal } from "@/components/CodeEditorModal";
 import { CodePreviewCard } from "@/components/CodePreviewCard";
 import { AnimatedIconPlayer } from "@/components/AnimatedIconPlayer";
 import { EmojiAssetPicker } from "@/components/EmojiAssetPicker";
+import { IntroClickScene } from "@/components/IntroClickScene";
+import { IntroSearchScene } from "@/components/IntroSearchScene";
 import { fileToStoredUrl } from "@/lib/imageUpload";
 import { videoFontFamilyMap, type ExportProfile, type ExportResolution, type Scene, type TemplatePreset, type VideoFontChoice } from "@/store/useStore";
 
@@ -1836,7 +1838,10 @@ export function SceneStage({
             scene.type === "announcement-hero" ||
             scene.type === "split-slogan" ||
             scene.type === "pricing-peek" ||
-            scene.type === "brand-reveal-circle"
+            scene.type === "brand-reveal-circle" ||
+            scene.type === "brand-reveal-logo-click" ||
+            scene.type === "brand-reveal-app-open" ||
+            scene.type === "brand-reveal-search"
               ? "relative h-full w-full"
               : compact
                 ? "relative h-full w-full px-4 py-4"
@@ -1999,6 +2004,58 @@ export function SceneStage({
               placeholder="Scene title"
             />
           </div>
+        )}
+
+        {(scene.type === "brand-reveal-logo-click" || scene.type === "brand-reveal-app-open" || scene.type === "brand-reveal-search") && (
+          editable ? (
+            <div className="relative flex h-full items-center justify-center overflow-hidden px-8">
+              <div className={`flex max-w-full items-center justify-center ${scene.type === "brand-reveal-search" ? "flex-col text-center" : "gap-6"}`}>
+                <div className="-mb-6 shrink-0">
+                  <IntroLogoSlot
+                    scene={scene}
+                    entryProgress={1}
+                    compact={compact}
+                    editable
+                    onPickImage={onRequestLogoUpload}
+                    lightweightPreview={lightweightPreview}
+                    textColor={textColor}
+                  />
+                </div>
+                <EditableText
+                  as="h2"
+                  value={scene.title}
+                  editable
+                  onCommit={(value) => onSceneChange?.({ title: value })}
+                  className={`max-w-[min(70vw,800px)] text-5xl font-bold leading-[0.95] ${s.title} normal-case`}
+                  style={{ color: textColor, overflowWrap: "anywhere" }}
+                  placeholder="Your product"
+                />
+              </div>
+            </div>
+          ) : (
+            scene.type === "brand-reveal-search" ? (
+              <IntroSearchScene
+                progress={progress}
+                title={scene.title}
+                logoImageUrl={getRenderableImageUrl(scene.logoImageUrl)}
+                backgroundColor={backgroundColor}
+                textColor={textColor}
+                accentColor={resolvedAccentColor}
+                fontFamily={fontFamily}
+              />
+            ) : (
+              <IntroClickScene
+                variant={scene.type}
+                progress={progress}
+                title={scene.title}
+                logoImageUrl={getRenderableImageUrl(scene.logoImageUrl)}
+                backgroundColor={backgroundColor}
+                textColor={textColor}
+                accentColor={resolvedAccentColor}
+                fontFamily={fontFamily}
+              />
+            )
+          )
         )}
 
         {scene.type === "brand-reveal-circle" && (() => {
