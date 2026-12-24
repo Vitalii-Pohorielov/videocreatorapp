@@ -566,16 +566,16 @@ export const SceneInspector = memo(function SceneInspector({
                 <input value={scene.name} onChange={(event) => onUpdate(scene.id, { name: event.target.value })} className={fieldClassName} />
               </label>
               <label className="block">
-                <span className={labelClassName}>{scene.type === "description" ? "Line 1" : scene.type === "website-url" ? "Website address" : scene.type === "announcement-hero" ? "Main title" : scene.type === "brand-reveal-logo-click" || scene.type === "brand-reveal-app-open" || scene.type === "brand-reveal-search" ? "Name" : "Title"}</span>
+                <span className={labelClassName}>{scene.type === "description" || scene.type === "description-wall" ? "Line 1" : scene.type === "website-url" ? "Website address" : scene.type === "announcement-hero" ? "Main title" : scene.type === "brand-reveal-logo-click" || scene.type === "brand-reveal-app-open" || scene.type === "brand-reveal-search" ? "Name" : "Title"}</span>
                 <textarea value={scene.title} rows={3} onChange={(event) => onUpdate(scene.id, { title: event.target.value })} className={textareaClassName} />
               </label>
               {scene.type !== "website-url" && scene.type !== "announcement-hero" && scene.type !== "brand-reveal" && scene.type !== "brand-reveal-alt" && scene.type !== "brand-reveal-logo-click" && scene.type !== "brand-reveal-app-open" && scene.type !== "brand-reveal-search" ? (
                 <label className="block">
-                  <span className={labelClassName}>{scene.type === "description" ? "Line 2" : scene.type === "split-slogan" ? "Project name" : "Subtitle"}</span>
+                  <span className={labelClassName}>{scene.type === "description" || scene.type === "description-wall" ? "Line 2" : scene.type === "split-slogan" ? "Project name" : "Subtitle"}</span>
                   <textarea value={scene.subtitle} rows={3} onChange={(event) => onUpdate(scene.id, { subtitle: event.target.value })} className={textareaClassName} />
                 </label>
               ) : null}
-              {scene.type === "description" ? (
+              {scene.type === "description" || scene.type === "description-wall" ? (
                 <label className="block">
                   <span className={labelClassName}>Line 3</span>
                   <textarea value={scene.description} rows={5} onChange={(event) => onUpdate(scene.id, { description: event.target.value })} className={textareaClassName} />

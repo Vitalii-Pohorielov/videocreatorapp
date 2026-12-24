@@ -102,6 +102,7 @@ export type SceneType =
   | "slogan"
   | "split-slogan"
   | "description"
+  | "description-wall"
   | "pricing"
   | "pricing-peek"
   | "process"
@@ -590,6 +591,27 @@ export const sceneDefinitions: SceneDefinition[] = [
       durationSeconds: 2.7,
       transition: getDefaultTransition(7, "description"),
       eyebrow: "Details",
+      title: "Real-world",
+      subtitle: "design inspiration",
+      description: "& UX patterns",
+      bullets: [],
+      bulletEmojis: [],
+      bulletImageUrls: [],
+      websiteImageUrl: "",
+      logoImageUrl: "",
+      authorImageUrl: "",
+      mediaPosition: "right",
+    }),
+  },
+  {
+    type: "description-wall",
+    label: "Description Wall",
+    catalogDescription: "Three-line product story over a tilted wall of moving interface cards.",
+    createTemplate: () => ({
+      type: "description-wall",
+      durationSeconds: 3.2,
+      transition: getDefaultTransition(7, "description-wall"),
+      eyebrow: "",
       title: "Real-world",
       subtitle: "design inspiration",
       description: "& UX patterns",

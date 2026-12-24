@@ -83,7 +83,8 @@ function buildOrderedScenes(project: PreparedProject): Scene[] {
     "brand-reveal-search",
   ];
   const introType = introTypes[Math.floor(Math.random() * introTypes.length)] ?? "brand-reveal";
-  const middleTypes: SceneType[] = ["audience-reveal", "description", "website-scroll"];
+  const descriptionType: SceneType = Math.random() < 0.5 ? "description" : "description-wall";
+  const middleTypes: SceneType[] = ["audience-reveal", descriptionType, "website-scroll"];
   for (let index = middleTypes.length - 1; index > 0; index -= 1) {
     const swapIndex = Math.floor(Math.random() * (index + 1));
     [middleTypes[index], middleTypes[swapIndex]] = [middleTypes[swapIndex], middleTypes[index]];
@@ -105,7 +106,7 @@ function buildOrderedScenes(project: PreparedProject): Scene[] {
     if (type === "audience-reveal") {
       return { ...common, bullets: project.audienceWords?.length ? project.audienceWords : scene.bullets };
     }
-    if (type === "description") {
+    if (type === "description" || type === "description-wall") {
       return { ...common, title: sloganLine1 || project.slogan, subtitle: sloganLine2, description: sloganLine3 };
     }
     if (type === "website-scroll") {

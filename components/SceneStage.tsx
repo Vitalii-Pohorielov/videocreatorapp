@@ -8,6 +8,7 @@ import { AnimatedIconPlayer } from "@/components/AnimatedIconPlayer";
 import { EmojiAssetPicker } from "@/components/EmojiAssetPicker";
 import { IntroClickScene } from "@/components/IntroClickScene";
 import { IntroSearchScene } from "@/components/IntroSearchScene";
+import { DescriptionWallScene } from "@/components/DescriptionWallScene";
 import { fileToStoredUrl } from "@/lib/imageUpload";
 import { videoFontFamilyMap, type ExportProfile, type ExportResolution, type Scene, type TemplatePreset, type VideoFontChoice } from "@/store/useStore";
 
@@ -1841,7 +1842,8 @@ export function SceneStage({
             scene.type === "brand-reveal-circle" ||
             scene.type === "brand-reveal-logo-click" ||
             scene.type === "brand-reveal-app-open" ||
-            scene.type === "brand-reveal-search"
+            scene.type === "brand-reveal-search" ||
+            scene.type === "description-wall"
               ? "relative h-full w-full"
               : compact
                 ? "relative h-full w-full px-4 py-4"
@@ -2825,6 +2827,53 @@ export function SceneStage({
               />
             </div>
           </div>
+        </div>
+      )}
+
+      {scene.type === "description-wall" && (
+        <div className="relative h-full w-full overflow-hidden">
+          <DescriptionWallScene
+            progress={progress}
+            title={scene.title}
+            subtitle={scene.subtitle}
+            description={scene.description}
+            backgroundColor={backgroundColor}
+            textColor={textColor}
+            accentColor={resolvedAccentColor}
+            fontFamily={fontFamily}
+            showText={!editable}
+          />
+          {editable ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
+              <EditableText
+                as="h2"
+                value={scene.title}
+                editable
+                onCommit={(value) => onSceneChange?.({ title: value })}
+                className={`${s.title} max-w-[96%] leading-[0.98] tracking-[-0.04em]`}
+                style={{ color: textColor, fontSize: descriptionSceneFontSize }}
+                placeholder="Line 1"
+              />
+              <EditableText
+                as="h2"
+                value={scene.subtitle}
+                editable
+                onCommit={(value) => onSceneChange?.({ subtitle: value })}
+                className={`mt-2 max-w-[96%] ${s.title} leading-[0.98] tracking-[-0.04em]`}
+                style={{ color: textColor, fontSize: descriptionSceneFontSize }}
+                placeholder="Line 2"
+              />
+              <EditableText
+                as="h2"
+                value={scene.description}
+                editable
+                onCommit={(value) => onSceneChange?.({ description: value })}
+                className={`mt-2 max-w-[96%] ${s.title} leading-[0.98] tracking-[-0.04em]`}
+                style={{ color: textColor, fontSize: descriptionSceneFontSize }}
+                placeholder="Line 3"
+              />
+            </div>
+          ) : null}
         </div>
       )}
 

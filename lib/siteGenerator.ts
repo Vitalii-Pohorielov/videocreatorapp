@@ -159,6 +159,7 @@ type SupportedGeneratedSceneType =
   | "audience-reveal"
   | "slogan"
   | "description"
+  | "description-wall"
   | "pricing"
   | "pricing-peek"
   | "process"
@@ -201,6 +202,7 @@ const supportedGeneratedSceneTypes: SupportedGeneratedSceneType[] = [
   "audience-reveal",
   "slogan",
   "description",
+  "description-wall",
   "pricing",
   "pricing-peek",
   "process",
@@ -224,6 +226,7 @@ const sceneDisplayNames: Record<SupportedGeneratedSceneType, string> = {
   "audience-reveal": "Audience",
   slogan: "Slogan",
   description: "Description",
+  "description-wall": "Description Wall",
   pricing: "Pricing",
   "pricing-peek": "Pricing",
   process: "Process",
@@ -1197,6 +1200,10 @@ function randomIntroSceneType(): IntroSceneType {
   return randomChoice<IntroSceneType>(randomIntroSceneTypes);
 }
 
+function randomDescriptionSceneType(): "description" | "description-wall" {
+  return randomChoice(["description", "description-wall"]);
+}
+
 // Shuffles the middle scenes of a plan while keeping the first (intro) and the
 // last (closing URL) scenes in place.
 function shuffleMiddleScenes<T>(scenes: T[]): T[] {
@@ -2053,7 +2060,7 @@ function buildDeterministicProjectPlanFromBrief(brief: ExtractedSiteBrief, scrap
       bullets: audienceWords,
     },
     {
-      type: "description",
+      type: randomDescriptionSceneType(),
       eyebrow: "Message",
       title: aiLikeBrief.slogan[0] || aiLikeBrief.name,
       subtitle: aiLikeBrief.slogan[1] || aiLikeBrief.description,
@@ -2433,7 +2440,7 @@ function buildFixedProjectPlanFromBrandBrief(brief: GeneratedBrandBrief, scraped
         bullets: cleanBrief.audience,
       },
       {
-        type: "description",
+      type: randomDescriptionSceneType(),
         eyebrow: "Message",
         title: sloganLine1 || projectSlogan,
         subtitle: sloganLine2,
@@ -2541,6 +2548,7 @@ function buildProjectPayloadFromPlan(
         break;
       case "slogan":
       case "description":
+      case "description-wall":
       case "center-text":
       case "website-url":
       case "quote":
@@ -2551,7 +2559,7 @@ function buildProjectPayloadFromPlan(
             applyScene(scene, {
               ...baseUpdates,
               title:
-                scenePlan.type === "description"
+                scenePlan.type === "description" || scenePlan.type === "description-wall"
                   ? normalizePlanValue(brief?.slogan?.[0], baseUpdates.title || projectName, 90)
                   : scenePlan.type === "center-text"
                     ? cleanSlogan(brief?.slogan?.[0] || "") || baseUpdates.title || projectName
@@ -2564,13 +2572,13 @@ function buildProjectPayloadFromPlan(
               // oversized lines (title / subtitle / description). The center-text
               // scene keeps only the first slogan line.
               subtitle:
-                scenePlan.type === "description"
+                scenePlan.type === "description" || scenePlan.type === "description-wall"
                   ? normalizePlanValue(brief?.slogan?.[1], baseUpdates.subtitle || scraped.description || "", 120)
                   : scenePlan.type === "center-text"
                     ? ""
                     : baseUpdates.subtitle,
               description:
-                scenePlan.type === "description"
+                scenePlan.type === "description" || scenePlan.type === "description-wall"
                   ? normalizePlanValue(brief?.slogan?.[2], baseUpdates.description || "", 120)
                   : scenePlan.type === "center-text"
                     ? ""

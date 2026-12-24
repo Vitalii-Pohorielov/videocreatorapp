@@ -12,7 +12,7 @@ type PromoSceneTypeModalProps = {
 const promoSceneGroups: Array<{ label: string; types: SceneType[] }> = [
   { label: "Free", types: ["brand-reveal", "product-showcase", "feature-grid"] },
   { label: "Intro", types: ["brand-reveal-logo-click", "brand-reveal-app-open", "brand-reveal-search"] },
-  { label: "Content", types: ["audience-reveal", "code-preview", "description", "pricing", "process", "center-text", "website-url", "website-scroll", "quote", "cta"] },
+  { label: "Content", types: ["audience-reveal", "code-preview", "description", "description-wall", "pricing", "process", "center-text", "website-url", "website-scroll", "quote", "cta"] },
 ];
 
 type SceneDefinitionItem = (typeof sceneDefinitions)[number];
