@@ -1,5 +1,7 @@
 "use server";
 
+import { isIP } from "node:net";
+
 import { getFeatureAnimatedIcons } from "@/lib/animatedFeatureIcons";
 import { generateIttenPalette } from "@/lib/ittenPalette";
 import { createScene, getRandomAudienceTitle, presetDefaults, type ExportSettings, type Scene, type SceneTrack, type TemplatePreset, type VideoFontChoice } from "@/lib/sceneDefinitions";
@@ -26,6 +28,94 @@ type ScrapedSiteData = {
   contactDetails: string[];
   socialLinks: string[];
 };
+
+const maxInlineScreenshotBytes = 10 * 1024 * 1024;
+const supportedInlineImageTypes = new Set(["image/avif", "image/gif", "image/jpeg", "image/png", "image/svg+xml", "image/webp"]);
+
+function getSafeImageUrl(value: string) {
+  try {
+    const url = new URL(value);
+    const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
+    if (
+      (url.protocol !== "http:" && url.protocol !== "https:") ||
+      url.username ||
+      url.password ||
+      !hostname ||
+      isIP(hostname) ||
+      hostname === "localhost" ||
+      hostname.endsWith(".localhost") ||
+      hostname.endsWith(".local") ||
+      hostname.endsWith(".internal")
+    ) {
+      return null;
+    }
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchInlineImageDataUrl(inputUrl: string) {
+  if (/^data:image\//i.test(inputUrl)) return inputUrl;
+
+  let currentUrl = inputUrl;
+  try {
+    for (let redirectCount = 0; redirectCount <= 3; redirectCount += 1) {
+      const safeUrl = getSafeImageUrl(currentUrl);
+      if (!safeUrl) return "";
+
+      const response = await fetch(safeUrl, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(12000),
+        headers: { accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*;q=0.9" },
+      });
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get("location");
+        if (!location || redirectCount === 3) return "";
+        currentUrl = new URL(location, safeUrl).toString();
+        continue;
+      }
+      if (!response.ok || !response.body) return "";
+
+      const contentType = (response.headers.get("content-type") ?? "").split(";", 1)[0]?.trim().toLowerCase() ?? "";
+      if (!supportedInlineImageTypes.has(contentType)) return "";
+      const contentLength = Number(response.headers.get("content-length") ?? 0);
+      if (contentLength > maxInlineScreenshotBytes) return "";
+
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > maxInlineScreenshotBytes) {
+          await reader.cancel();
+          return "";
+        }
+        chunks.push(value);
+      }
+
+      return `data:${contentType};base64,${Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))).toString("base64")}`;
+    }
+  } catch {
+    return "";
+  }
+
+  return "";
+}
+
+async function inlineFallbackScreenshotImage(scraped: ScrapedSiteData) {
+  const candidates = uniqueNonEmpty([...scraped.screenshotImageUrls, scraped.ogImageUrl], 3);
+  for (const candidate of candidates) {
+    const dataUrl = await fetchInlineImageDataUrl(candidate);
+    if (dataUrl) {
+      scraped.screenshotImageUrls = uniqueNonEmpty([dataUrl, ...scraped.screenshotImageUrls], 6);
+      scraped.ogImageUrl = dataUrl;
+      return;
+    }
+  }
+}
 
 export type GeneratedProjectPayload = {
   projectName: string;
@@ -3200,6 +3290,8 @@ export async function generateProjectFromUrl(inputUrl: string): Promise<Generate
     screenshotTargetUrl = capturedScreenshot.finalUrl;
     scraped.screenshotImageUrls = uniqueNonEmpty([capturedScreenshot.screenshotDataUrl, ...scraped.screenshotImageUrls], 5);
     scraped.ogImageUrl = scraped.ogImageUrl || capturedScreenshot.screenshotDataUrl;
+  } else {
+    await inlineFallbackScreenshotImage(scraped);
   }
 
   const fallbackBrief = buildDeterministicSiteBrief(scraped, normalizedUrl);
